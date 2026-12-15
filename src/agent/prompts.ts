@@ -1,8 +1,11 @@
 // Textos del asistente. El perfil del usuario vive en perfil.md (local, fuera de git).
 import { existsSync, readFileSync } from 'node:fs'
 
-export function loadProfile(path = 'perfil.md'): string {
-  if (existsSync(path)) return readFileSync(path, 'utf8').trim()
+/** Busca el perfil privado: PERFIL_PATH, perfil.md (tu Mac) o data/perfil.md (servidor). Nunca está en git. */
+export function loadProfile(customPath?: string): string {
+  for (const path of [customPath, 'perfil.md', 'data/perfil.md']) {
+    if (path && existsSync(path)) return readFileSync(path, 'utf8').trim()
+  }
   if (existsSync('perfil.example.md')) return readFileSync('perfil.example.md', 'utf8').trim()
   return '(Sin perfil: pide al usuario que cree perfil.md)'
 }

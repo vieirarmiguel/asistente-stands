@@ -38,7 +38,33 @@ El bot usa long polling: el servidor no abre puertos ni publica URLs. Los callba
 - Los logs no registran mensajes, notas ni tokens: solo metadatos.
 - CI ejecuta gitleaks en cada push.
 
-## 6. Un usuario por instalación
+## 6. Datos personales: perfil, memoria y credenciales
+
+| Qué | Dónde vive | Quién lo ve |
+|---|---|---|
+| `perfil.md` | Tu Mac (o `data/perfil.md` en el servidor) | Tú y el modelo, en cada mensaje |
+| Tokens de Google y Craft | `data/*.enc`, cifrados con AES-256-GCM | Nadie sin `TOKEN_ENCRYPTION_KEY` |
+| API keys y token del bot | `.env` / variables del servidor | Nadie: nunca se registran ni se envían al modelo |
+| Memoria del asistente (fase 3) | `data/`, cifrada como los tokens | Tú y el modelo |
+
+**Tres barreras para que nada de esto llegue a git:**
+
+1. `.gitignore` excluye `.env*`, `perfil*.md`, `data/`, `memoria/`, `*.enc`, `*.pem` y `*.key`.
+2. Un hook `pre-commit` (se instala solo con `pnpm install`) bloquea el commit aunque uses `git add -f`.
+3. En CI, `pnpm check:private` y gitleaks fallan si algo privado o con pinta de secreto entra al repo.
+
+**Lo que sale de tu equipo, y a dónde:**
+
+- **Al proveedor del modelo** (OpenAI o Anthropic): el perfil, las tareas que lee de Craft y los eventos de la agenda,
+  en cada invocación. Según sus políticas, los datos que se envían por API no se usan para entrenar por defecto.
+  Si quieres que no salga nada, usa `MODEL_PROVIDER=local`.
+- **A Telegram**: los mensajes del bot. Los chats con bots no tienen cifrado de extremo a extremo.
+  No le pidas al asistente que te mande contraseñas ni datos que no pondrías en un chat normal.
+
+**Para LinkedIn:** graba siempre con `DEMO=1`. Usa una agenda, tareas y un perfil ficticios (`src/demo.ts`),
+así el video no muestra tu calendario, tus tareas, nombres reales, tu chat id ni tu perfil.
+
+## 7. Un usuario por instalación
 
 Cada persona corre su propia copia con sus propias claves. No hay servidor compartido ni datos de terceros.
 

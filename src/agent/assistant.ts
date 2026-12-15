@@ -1,6 +1,6 @@
 // El asistente: un Agent de Strands = modelo + system prompt + tools + guardrails.
 // Una sola conversación con memoria: chat y avisos programados comparten historial.
-import { Agent, SlidingWindowConversationManager, type McpClient, type Model, type ToolList } from '@strands-agents/sdk'
+import { Agent, SlidingWindowConversationManager, type McpClient, type Model, type Tool, type ToolList } from '@strands-agents/sdk'
 
 import type { Config } from '../config'
 import { addDays, todayLocal } from '../lib/time'
@@ -16,6 +16,8 @@ export interface AssistantDeps {
   profile: string
   calendar: CalendarToolsContext | null
   craft: McpClient | null
+  /** Tools que sustituyen a Craft en modo demo. Se tratan igual: permitidas y no confiables. */
+  extraTools?: Tool[]
   /** Para tests: fija "hoy". */
   now?: () => Date
 }
@@ -28,11 +30,13 @@ export class Assistant {
 
   constructor(private readonly deps: AssistantDeps) {
     const calendarTools = deps.calendar ? createCalendarTools(deps.calendar).all : []
-    this.tools = [...calendarTools, ...(deps.craft ? [deps.craft] : [])]
+    const extra = deps.extraTools ?? []
+    this.tools = [...calendarTools, ...extra, ...(deps.craft ? [deps.craft] : [])]
 
     const craftNames = deps.craft ? deps.config.CRAFT_TOOLS_ALLOWED.split(',').map((t) => t.trim()).filter(Boolean) : []
-    this.allowedTools = [...calendarTools.map((t) => t.name), ...craftNames]
-    this.untrustedTools = craftNames
+    const extraNames = extra.map((t) => t.name)
+    this.allowedTools = [...calendarTools.map((t) => t.name), ...extraNames, ...craftNames]
+    this.untrustedTools = [...extraNames, ...craftNames]
   }
 
   private today() {
@@ -46,7 +50,7 @@ export class Assistant {
         profile: this.deps.profile,
         today: this.today(),
         timeZone: this.deps.config.USER_TIMEZONE,
-        craft: Boolean(this.deps.craft),
+        craft: Boolean(this.deps.craft) || Boolean(this.deps.extraTools?.length),
       }),
       tools: this.tools,
       printer: false,

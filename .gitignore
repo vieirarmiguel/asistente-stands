@@ -1,8 +1,15 @@
 node_modules/
+
+# Credenciales y datos privados: NUNCA en git (lo verifica scripts/check-private.sh)
 .env
 .env.*
 !.env.example
 data/
-perfil.md
+memoria/
+perfil*.md
+!perfil.example.md
 *.enc
+*.pem
+*.key
+
 .DS_Store

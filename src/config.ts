@@ -4,6 +4,11 @@
 import { z } from 'zod'
 
 const schema = z.object({
+  // Modo demo: datos ficticios para grabar el video sin exponer nada tuyo
+  DEMO: z.enum(['0', '1']).default('0').transform((v) => v === '1'),
+  // Perfil privado (fuera de git). En el servidor: dentro del volumen data/
+  PERFIL_PATH: z.string().optional(),
+
   // Modelo: el switch híbrido
   MODEL_PROVIDER: z.enum(['anthropic', 'openai', 'local', 'fake']).default('anthropic'),
   MODEL_ID: z.string().optional(),
