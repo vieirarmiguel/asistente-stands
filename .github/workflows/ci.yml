@@ -13,6 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - run: pnpm check:private   # ni credenciales, ni tokens, ni perfil, ni memoria en el repo
       - run: pnpm typecheck
       - run: pnpm test          # modelo con guion: cero tokens, cero red
       - uses: gitleaks/gitleaks-action@v2   # bloquea el push si hay secretos en el historial

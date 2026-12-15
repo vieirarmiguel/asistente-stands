@@ -82,6 +82,16 @@ pnpm start          # bot de Telegram + avisos programados
 
 Para el modo local, usa un modelo con buen *tool calling* y arranca el servidor de LM Studio en el puerto 1234.
 
+## Modo demo (para grabar o enseñar)
+
+```bash
+DEMO=1 pnpm cli          # chat con agenda, tareas y perfil ficticios
+DEMO=1 pnpm cli hoy      # brief ficticio
+DEMO=1 MODEL_PROVIDER=local MODEL_ID=<modelo> pnpm cli   # 100% local, sin datos reales
+```
+
+Es el mismo agente, con las mismas tools y guardrails; solo cambian los datos (`src/demo.ts`).
+
 ## Tests (sin modelo, sin red, sin tokens)
 
 ```bash
@@ -97,11 +107,19 @@ Telegram y cifrado de tokens.
 Ver [SECURITY.md](SECURITY.md). Resumen: permisos mínimos impuestos por Google y Craft, guardrails en código con
 tests, sin canal de salida, sin puertos abiertos, tokens cifrados, un usuario por instalación.
 
+## Antes de hacer público el repo
+
+1. `pnpm check:private` → debe decir "Ningún archivo privado en git".
+2. CI en verde (incluye gitleaks sobre todo el historial).
+3. Elige una licencia (MIT recomendada).
+4. Graba la demo con `DEMO=1`: nunca con tu agenda o tus tareas reales.
+5. Settings → General → Change visibility → Public.
+
 ## Despliegue (fase 3)
 
 Imagen Docker incluida. Recomendado: una plataforma gestionada con volumen persistente (Railway, Fly.io) para no
-mantener un servidor. Variables de entorno en el panel de la plataforma y los ficheros `data/*.enc` (generados en tu
-Mac con `pnpm auth:*`) copiados al volumen `/app/data`.
+mantener un servidor. Las variables de entorno van en el panel de la plataforma. Los tokens `data/*.enc` (generados en tu
+Mac con `pnpm auth:*`) y tu perfil se copian al volumen privado `/app/data` (el perfil como `data/perfil.md`).
 
 ## Hoja de ruta
 

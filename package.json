@@ -14,7 +14,9 @@
     "auth:craft": "node --env-file-if-exists=.env --import tsx scripts/auth-craft.ts",
     "gen:key": "tsx scripts/gen-key.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "check:private": "sh scripts/check-private.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
