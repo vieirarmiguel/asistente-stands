@@ -5,6 +5,8 @@ import { Bot, type Context } from 'grammy'
 import type { Assistant } from '../agent/assistant'
 import { log } from '../lib/log'
 
+import { handleVoice, type Transcriber } from './voice'
+
 export const TELEGRAM_LIMIT = 4000
 
 export const isAllowedChat = (chatId: number | undefined, allowed: number | undefined) =>
@@ -33,7 +35,12 @@ function serial() {
   }
 }
 
-export function createTelegramBot(opts: { token: string; allowedChatId: number | undefined; assistant: Assistant | null }) {
+export function createTelegramBot(opts: {
+  token: string
+  allowedChatId: number | undefined
+  assistant: Assistant | null
+  transcribe?: Transcriber | null
+}) {
   const bot = new Bot(opts.token)
   const queue = serial()
 
@@ -89,6 +96,26 @@ export function createTelegramBot(opts: { token: string; allowedChatId: number |
     await ctx.reply('Conversación reiniciada. La memoria se mantiene (/memoria).')
   })
   bot.on('message:text', (ctx) => reply(ctx, () => assistant.chat(ctx.message.text)))
+
+  bot.on('message:voice', (ctx) => {
+    const transcribe = opts.transcribe
+    if (!transcribe) return ctx.reply('Para notas de voz necesito OPENAI_API_KEY en el .env.')
+    const voice = ctx.message.voice
+    return reply(ctx, () =>
+      handleVoice({
+        duration: voice.duration,
+        download: async () => {
+          const file = await ctx.getFile()
+          // La URL lleva el token del bot: nunca se registra.
+          const res = await fetch(`https://api.telegram.org/file/bot${opts.token}/${file.file_path}`)
+          if (!res.ok) throw new Error('No pude descargar la nota de voz')
+          return Buffer.from(await res.arrayBuffer())
+        },
+        transcribe,
+        chat: (text) => assistant.chat(text),
+      }),
+    )
+  })
 
   bot.catch((err) => log.error('telegram', 'error del bot', { error: err.message }))
 

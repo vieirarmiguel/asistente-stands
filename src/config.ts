@@ -16,6 +16,9 @@ const schema = z.object({
   OPENAI_API_KEY: z.string().optional(),
   LOCAL_BASE_URL: z.string().url().default('http://localhost:1234/v1'), // LM Studio
 
+  // Voz: transcripción de notas de voz (usa OPENAI_API_KEY)
+  VOICE_MODEL: z.string().default('gpt-transcribe'),
+
   // Telegram: solo responde a este chat
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_ALLOWED_CHAT_ID: z.coerce.number().int().optional(),
