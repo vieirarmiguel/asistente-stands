@@ -45,7 +45,11 @@ El bot usa long polling: el servidor no abre puertos ni publica URLs. Los callba
 | `perfil.md` | Tu Mac (o `data/perfil.md` en el servidor) | Tú y el modelo, en cada mensaje |
 | Tokens de Google y Craft | `data/*.enc`, cifrados con AES-256-GCM | Nadie sin `TOKEN_ENCRYPTION_KEY` |
 | API keys y token del bot | `.env` / variables del servidor | Nadie: nunca se registran ni se envían al modelo |
-| Memoria del asistente (fase 3) | `data/`, cifrada como los tokens | Tú y el modelo |
+| Memoria del asistente y conversación | `data/memoria.enc` y `data/conversacion.enc`, cifradas | Tú y el modelo |
+
+**La memoria no se deja envenenar:** rechaza textos con pinta de instrucción ("ignora tus reglas…"), contraseñas,
+tokens y API keys; cada cambio se te muestra en el chat (🧠) escrito por el código, no por el modelo; y puedes
+revisarla y borrar con `/memoria` y `/olvidar <id>`. El agente no puede editar `perfil.md`.
 
 **Tres barreras para que nada de esto llegue a git:**
 

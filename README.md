@@ -82,6 +82,19 @@ pnpm start          # bot de Telegram + avisos programados
 
 Para el modo local, usa un modelo con buen *tool calling* y arranca el servidor de LM Studio en el puerto 1234.
 
+## Memoria
+
+Dos capas, ambas cifradas en `data/` y fuera de git:
+
+| Capa | Qué guarda | Quién la escribe |
+|---|---|---|
+| `perfil.md` | Quién eres, objetivos, rutinas, personas clave | Tú (el agente solo la lee) |
+| Memoria | Lo que el agente aprende contigo: "Carlos es el proveedor", "los jueves juego fútbol" | El agente, con `recordar` / `actualizar_recuerdo` / `olvidar` |
+| Conversación | Los últimos mensajes, para que "crea los bloques" tenga contexto | Automática; sobrevive a reinicios |
+
+Cada vez que guarda algo te lo dice (🧠). En Telegram: `/memoria` para verla, `/olvidar <id>` para borrar,
+`/reset` para empezar conversación nueva sin perder la memoria.
+
 ## Modo demo (para grabar o enseñar)
 
 ```bash
@@ -125,4 +138,5 @@ Mac con `pnpm auth:*`) y tu perfil se copian al volumen privado `/app/data` (el 
 
 - [x] Fase 0–1: Telegram, Calendar, Craft (lectura), brief estructurado, guardrails, tests
 - [ ] Fase 2: escribir tareas en Craft con confirmación, replanificar cuando algo se mueve
-- [ ] Fase 3: memoria (quién es quién), sesión persistente, agentes Planificador y Asesor, despliegue, demo
+- [x] Memoria persistente y conversación que sobrevive a reinicios
+- [ ] Fase 3: agentes Planificador y Asesor, despliegue, demo

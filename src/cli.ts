@@ -1,6 +1,7 @@
 // Chat por terminal, sin Telegram. Ideal para probar con LM Studio (MODEL_PROVIDER=local) o grabar la demo.
 //   pnpm cli            → chat
 //   pnpm cli hoy        → brief del día
+//   pnpm cli memoria    → lo que el asistente recuerda de ti
 import { createInterface } from 'node:readline'
 
 import { bootstrap } from './bootstrap'
@@ -14,6 +15,9 @@ if (cmd === 'hoy') {
   console.log((await assistant.brief()).text)
 } else if (cmd === 'cierre') {
   console.log(await assistant.evening())
+} else if (cmd === 'memoria') {
+  const recuerdos = assistant.listMemory()
+  console.log(recuerdos.length ? recuerdos.map((r) => `[${r.id}] (${r.tema}) ${r.texto}`).join('\n') : '(memoria vacía)')
 } else if (cmd === 'semana') {
   console.log(await assistant.weekly())
 } else {

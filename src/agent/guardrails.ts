@@ -19,7 +19,7 @@ import { checkCraftCommand } from './craft-policy'
 const INTERNAL_TOOLS = new Set(['strands_structured_output'])
 
 /** Tools que escriben. Llevan un tope por invocación para cortar bucles. */
-export const WRITE_TOOLS = new Set(['bloquear_tiempo', 'quitar_bloque', 'craft_write'])
+export const WRITE_TOOLS = new Set(['bloquear_tiempo', 'quitar_bloque', 'craft_write', 'recordar', 'actualizar_recuerdo', 'olvidar'])
 export const MAX_WRITES_PER_INVOCATION = 10
 
 export const UNTRUSTED_NOTICE =

@@ -7,12 +7,13 @@ import { createDemo } from './demo'
 import { createCraftClient } from './integrations/craft'
 import { createGoogleCalendar } from './integrations/google'
 import { log } from './lib/log'
+import { encryptedConversation, encryptedMemory, MemoryStore } from './memory/store'
 
 export async function bootstrap(config: Config) {
   const model = await createModel(config)
 
   if (config.DEMO) {
-    // Datos ficticios: no toca Google, Craft ni tu perfil.
+    // Datos ficticios: no toca Google, Craft, tu perfil ni tu memoria (todo vive en RAM).
     const demo = createDemo(config.USER_TIMEZONE)
     const assistant = new Assistant({
       config,
@@ -38,6 +39,9 @@ export async function bootstrap(config: Config) {
     profile: loadProfile(config.PERFIL_PATH),
     calendar: google && { api: google.api, timeZone: config.USER_TIMEZONE, assistantCalendarId: google.assistantCalendarId },
     craft,
+    // Memoria y conversación cifradas en data/ (fuera de git). Sobreviven a reinicios.
+    memory: new MemoryStore(encryptedMemory(config.DATA_DIR, config.TOKEN_ENCRYPTION_KEY)),
+    conversation: encryptedConversation(config.DATA_DIR, config.TOKEN_ENCRYPTION_KEY),
   })
 
   log.info('boot', 'asistente listo', { modelo: config.MODEL_PROVIDER, calendario: Boolean(google), craft: Boolean(craft) })
