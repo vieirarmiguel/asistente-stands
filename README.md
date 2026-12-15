@@ -112,6 +112,18 @@ CLOUD_MODEL_ID=gpt-6-luna
 OPENAI_API_KEY=sk-...
 ```
 
+### Arrancar todo lo local con un comando
+
+```bash
+pnpm local
+```
+
+Enciende el servidor de LM Studio y carga el modelo, levanta whisper.cpp en segundo plano (sin logs: lo que
+transcribe es privado) y arranca el asistente. `Ctrl+C` apaga lo que encendió. Si algo local falla, avisa y sigue:
+en `hibrido` responde la nube. En modo `nube` solo arranca el asistente.
+
+Para que LM Studio arranque solo al encender el Mac: Ajustes (Cmd+,) → activar el servidor al iniciar sesión.
+
 El formato anterior (`MODEL_PROVIDER` + `MODEL_ID`) sigue funcionando. `MODEL_PROVIDER=fake` es la demo sin tokens.
 
 ## Voz
