@@ -8,6 +8,7 @@ import { createInterface } from 'node:readline'
 import { aiStatus } from './ai'
 import { bootstrap } from './bootstrap'
 import { config } from './config'
+import { toPlainText } from './lib/plain-text'
 
 process.env.LOG_SILENT ??= '1'
 const { assistant, craft } = await bootstrap(config)
@@ -31,7 +32,7 @@ if (cmd === 'hoy') {
   for await (const line of rl) {
     const text = line.trim()
     if (text === 'salir') break
-    if (text) console.log(`\nasistente › ${await assistant.chat(text)}\n`)
+    if (text) console.log(`\nasistente › ${toPlainText(await assistant.chat(text))}\n`)
     rl.prompt()
   }
   rl.close()

@@ -4,6 +4,7 @@ import type { Model } from '@strands-agents/sdk'
 import { resolveAi, type AiPlan, type Notices } from '../ai'
 import type { Config } from '../config'
 
+import { ToolChoiceCompatModel } from './compat-model'
 import { FallbackModel } from './fallback-model'
 
 async function cloudModel(cloud: NonNullable<AiPlan['cloud']>): Promise<Model> {
@@ -16,9 +17,12 @@ async function cloudModel(cloud: NonNullable<AiPlan['cloud']>): Promise<Model> {
 }
 
 async function localModel(local: NonNullable<AiPlan['local']>): Promise<Model> {
-  // LM Studio expone una API compatible con OpenAI (chat completions).
+  // LM Studio expone una API compatible con OpenAI (chat completions), pero no acepta forzar una
+  // herramienta concreta: el adaptador lo traduce (lo necesita el brief).
   const { OpenAIModel } = await import('@strands-agents/sdk/models/openai')
-  return new OpenAIModel({ api: 'chat', apiKey: 'lm-studio', modelId: local.modelId, clientConfig: { baseURL: local.baseUrl } })
+  return new ToolChoiceCompatModel(
+    new OpenAIModel({ api: 'chat', apiKey: 'lm-studio', modelId: local.modelId, clientConfig: { baseURL: local.baseUrl } }),
+  )
 }
 
 export async function createModel(config: Config, notices?: Notices): Promise<Model> {

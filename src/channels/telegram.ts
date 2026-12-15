@@ -4,6 +4,7 @@ import { Bot, type Context } from 'grammy'
 
 import type { Assistant } from '../agent/assistant'
 import { log } from '../lib/log'
+import { toPlainText } from '../lib/plain-text'
 
 import { handleVoice, type Transcriber } from './voice'
 
@@ -69,7 +70,7 @@ export function createTelegramBot(opts: {
     await ctx.replyWithChatAction('typing').catch(() => {})
     try {
       const text = await queue(job)
-      for (const part of splitMessage(text || '(sin respuesta)')) await ctx.reply(part)
+      for (const part of splitMessage(toPlainText(text) || '(sin respuesta)')) await ctx.reply(part)
     } catch (err) {
       log.error('telegram', 'fallo del asistente', { error: (err as Error).message })
       await ctx.reply(`No pude completar eso: ${(err as Error).message}`)
@@ -124,7 +125,7 @@ export function createTelegramBot(opts: {
 
   /** Envío proactivo (avisos programados): siempre al chat autorizado y a ningún otro. */
   const send = async (text: string) => {
-    for (const part of splitMessage(text)) await bot.api.sendMessage(opts.allowedChatId!, part)
+    for (const part of splitMessage(toPlainText(text))) await bot.api.sendMessage(opts.allowedChatId!, part)
   }
 
   return { bot, send }
