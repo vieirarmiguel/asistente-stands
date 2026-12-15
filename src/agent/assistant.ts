@@ -3,6 +3,7 @@
 // Además, una memoria de hechos duraderos que el agente actualiza y que va en el system prompt.
 import { Agent, Message, SlidingWindowConversationManager, type McpClient, type Model, type Tool, type ToolList } from '@strands-agents/sdk'
 
+import type { Notices } from '../ai'
 import type { Config } from '../config'
 import { addDays, todayLocal } from '../lib/time'
 import { inMemory, inMemoryConversation, MemoryStore, type ConversationBackend, type Recuerdo } from '../memory/store'
@@ -26,6 +27,8 @@ export interface AssistantDeps {
   memory?: MemoryStore
   /** Dónde se guarda la conversación. Por defecto, en memoria. */
   conversation?: ConversationBackend
+  /** Avisos del sistema (p. ej. "respondió la nube") que se añaden a la respuesta. */
+  notices?: Notices
   /** Para tests: fija "hoy". */
   now?: () => Date
 }
@@ -102,7 +105,9 @@ export class Assistant {
     this.memory.cambios = []
     const agent = this.conversation()
     try {
-      return { value: await job(agent), memoria: this.memory.cambios.map((c) => `🧠 ${c}`).join('\n') }
+      const value = await job(agent)
+      const avisos = [...(this.deps.notices?.drain() ?? []), ...this.memory.cambios.map((c) => `🧠 ${c}`)]
+      return { value, memoria: avisos.join('\n') }
     } finally {
       this.history.save(agent.messages.map((m) => m.toJSON()))
     }

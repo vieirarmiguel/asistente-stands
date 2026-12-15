@@ -40,6 +40,8 @@ export function createTelegramBot(opts: {
   allowedChatId: number | undefined
   assistant: Assistant | null
   transcribe?: Transcriber | null
+  /** Texto de /modo: qué IA se está usando y si lo local responde. */
+  status?: () => Promise<string>
 }) {
   const bot = new Bot(opts.token)
   const queue = serial()
@@ -75,8 +77,9 @@ export function createTelegramBot(opts: {
   }
 
   bot.command('start', (ctx) =>
-    ctx.reply('Listo. Comandos: /hoy, /cierre, /semana, /memoria, /olvidar <id>, /reset. O escríbeme.'),
+    ctx.reply('Listo. Comandos: /hoy, /cierre, /semana, /memoria, /olvidar <id>, /modo, /reset. O escríbeme o mándame una nota de voz.'),
   )
+  bot.command('modo', async (ctx) => ctx.reply(opts.status ? await opts.status() : 'Sin información de modo.'))
   bot.command('memoria', async (ctx) => {
     const recuerdos = assistant.listMemory()
     const text = recuerdos.length
@@ -99,7 +102,7 @@ export function createTelegramBot(opts: {
 
   bot.on('message:voice', (ctx) => {
     const transcribe = opts.transcribe
-    if (!transcribe) return ctx.reply('Para notas de voz necesito OPENAI_API_KEY en el .env.')
+    if (!transcribe) return ctx.reply('La voz no está disponible en este modo. Revisa /modo.')
     const voice = ctx.message.voice
     return reply(ctx, () =>
       handleVoice({
