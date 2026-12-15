@@ -1,14 +1,14 @@
 // El asistente: un Agent de Strands = modelo + system prompt + tools + guardrails.
 // Una sola conversación persistente: chat y avisos comparten historial, y sobrevive a reinicios.
 // Además, una memoria de hechos duraderos que el agente actualiza y que va en el system prompt.
-import { Agent, Message, SlidingWindowConversationManager, type McpClient, type Model, type Tool, type ToolList } from '@strands-agents/sdk'
+import { Agent, Message, SlidingWindowConversationManager, StructuredOutputError, type McpClient, type Model, type Tool, type ToolList } from '@strands-agents/sdk'
 
 import type { Notices } from '../ai'
 import type { Config } from '../config'
-import { addDays, todayLocal } from '../lib/time'
+import { addDays, instantToLocal, localToInstant, todayLocal } from '../lib/time'
 import { inMemory, inMemoryConversation, MemoryStore, type ConversationBackend, type Recuerdo } from '../memory/store'
 
-import { Brief, renderBrief } from './brief'
+import { Brief, briefJsonAsk, cleanSuggestions, extractJson, renderBrief } from './brief'
 import { addGuardrails } from './guardrails'
 import { briefAsk, eveningAsk, systemPrompt, weeklyAsk } from './prompts'
 import { createCalendarTools, type CalendarToolsContext } from './tools/calendar'
@@ -136,15 +136,56 @@ export class Assistant {
     })
   }
 
-  brief(): Promise<{ brief: Brief; text: string; toolsUsadas: string[] }> {
+  /** Eventos con hora de hoy (todos los calendarios), en hora local: para filtrar bloques imposibles. */
+  private async ocupadoHoy() {
+    const cal = this.deps.calendar
+    if (!cal) return []
+    const tz = this.deps.config.USER_TIMEZONE
+    const hoy = this.today()
+    const desde = localToInstant(hoy, tz)
+    const hasta = localToInstant(addDays(hoy, 1), tz)
+    const calendarios = await cal.api.listCalendars()
+    const eventos = (await Promise.all(calendarios.map((c) => cal.api.listEvents(c.id, desde, hasta)))).flat()
+    return eventos.filter((e) => !e.todoElDia).map((e) => ({ inicio: instantToLocal(e.inicio, tz), fin: instantToLocal(e.fin, tz) }))
+  }
+
+  /**
+   * Brief del día. Con modelos grandes usa salida estructurada. Si el modelo no la entrega (pasa con modelos
+   * locales pequeños), pide el JSON en texto y lo lee con tolerancia; si tampoco, muestra su resumen tal cual.
+   * Nunca falla por formato.
+   */
+  brief(): Promise<{ brief: Brief | null; text: string; toolsUsadas: string[] }> {
     return this.serial(async () => {
       const today = this.today()
-      const { value: result, memoria } = await this.run((a) =>
-        a.invoke(this.stamp(briefAsk(today, addDays(today, 1))), { structuredOutputSchema: Brief }),
-      )
-      const brief = Brief.parse(result.structuredOutput)
-      const toolsUsadas = (result.invocationState.toolsUsadas as string[] | undefined) ?? []
-      return { brief, text: Assistant.withMemory(renderBrief(brief), memoria), toolsUsadas }
+      const ahora = instantToLocal(this.deps.now?.() ?? new Date(), this.deps.config.USER_TIMEZONE)
+
+      const { value, memoria } = await this.run(async (a) => {
+        let brief: Brief | null = null
+        let texto = ''
+        let toolsUsadas: string[] = []
+        try {
+          const result = await a.invoke(this.stamp(briefAsk(today, addDays(today, 1))), { structuredOutputSchema: Brief })
+          brief = Brief.parse(result.structuredOutput)
+          toolsUsadas = (result.invocationState.toolsUsadas as string[] | undefined) ?? []
+        } catch (err) {
+          if (!(err instanceof StructuredOutputError)) throw err
+          const result = await a.invoke(this.stamp(briefJsonAsk))
+          texto = result.toString().trim()
+          const parsed = Brief.safeParse(extractJson(texto))
+          if (parsed.success) brief = parsed.data
+          toolsUsadas = (result.invocationState.toolsUsadas as string[] | undefined) ?? []
+        }
+        return { brief, texto, toolsUsadas }
+      })
+
+      if (!value.brief) {
+        const aviso = '📝 El modelo no entregó el formato del brief; te muestro su resumen tal cual.'
+        return { brief: null, text: Assistant.withMemory(`${value.texto}\n\n${aviso}`, memoria), toolsUsadas: value.toolsUsadas }
+      }
+
+      const { brief, descartados } = cleanSuggestions(value.brief, { ahora, ocupado: await this.ocupadoHoy().catch(() => []) })
+      const nota = descartados ? `\n\n🛡️ Descarté ${descartados} bloque(s) propuesto(s): ya pasaron o chocaban con tu agenda.` : ''
+      return { brief, text: Assistant.withMemory(renderBrief(brief) + nota, memoria), toolsUsadas: value.toolsUsadas }
     })
   }
 
