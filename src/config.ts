@@ -38,7 +38,10 @@ const schema = z.object({
 export type Config = z.infer<typeof schema>
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  return schema.parse(env)
+  // Una línea vacía en .env (`VAR=`) llega como "". La tratamos como "no definida":
+  // si no, z.coerce.number("") da 0 y el bot quedaría autorizado para un chat inexistente.
+  const defined = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined && v.trim() !== ''))
+  return schema.parse(defined)
 }
 
 /** Lanza un error legible si faltan variables para una pieza concreta. */

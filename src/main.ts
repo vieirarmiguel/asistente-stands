@@ -6,24 +6,30 @@ import { log } from './lib/log'
 import { startScheduler } from './scheduler'
 
 const { TELEGRAM_BOT_TOKEN } = requireVars(config, ['TELEGRAM_BOT_TOKEN'], 'el bot de Telegram')
-const { assistant, craft } = await bootstrap(config)
+const setupMode = config.TELEGRAM_ALLOWED_CHAT_ID === undefined
+
+// En modo configuración el bot solo dice tu chat id: no hace falta modelo, Google ni Craft.
+const runtime = setupMode ? null : await bootstrap(config)
 
 const { bot, send } = createTelegramBot({
   token: TELEGRAM_BOT_TOKEN,
   allowedChatId: config.TELEGRAM_ALLOWED_CHAT_ID,
-  assistant,
+  assistant: runtime?.assistant ?? null,
 })
 
-const jobs = config.TELEGRAM_ALLOWED_CHAT_ID !== undefined ? startScheduler(config, assistant, send) : []
+const jobs = runtime ? startScheduler(config, runtime.assistant, send) : []
 
 async function shutdown(signal: string) {
   log.info('main', `apagando (${signal})`)
   for (const j of jobs) await j.stop()
   await bot.stop()
-  await craft?.disconnect().catch(() => {})
+  await runtime?.craft?.disconnect().catch(() => {})
   process.exit(0)
 }
 process.once('SIGINT', () => void shutdown('SIGINT'))
 process.once('SIGTERM', () => void shutdown('SIGTERM'))
 
-await bot.start({ onStart: (me) => log.info('telegram', `bot @${me.username} escuchando`) })
+await bot.start({
+  onStart: (me) =>
+    log.info('telegram', setupMode ? `@${me.username} en modo configuración: envíale /start` : `bot @${me.username} escuchando`),
+})

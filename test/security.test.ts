@@ -55,3 +55,16 @@ describe('configuración', () => {
     expect(() => requireVars(config, ['TELEGRAM_BOT_TOKEN'], 'el bot')).toThrow(/TELEGRAM_BOT_TOKEN/)
   })
 })
+
+describe('variables vacías en .env', () => {
+  it('TELEGRAM_ALLOWED_CHAT_ID= vacío no se convierte en 0 (el bot entra en modo configuración)', () => {
+    const config = loadConfig({ TELEGRAM_ALLOWED_CHAT_ID: '', LOCAL_BASE_URL: ' ', MODEL_PROVIDER: '' } as NodeJS.ProcessEnv)
+    expect(config.TELEGRAM_ALLOWED_CHAT_ID).toBeUndefined()
+    expect(config.LOCAL_BASE_URL).toBe('http://localhost:1234/v1')
+    expect(config.MODEL_PROVIDER).toBe('anthropic')
+  })
+
+  it('un chat id real se respeta', () => {
+    expect(loadConfig({ TELEGRAM_ALLOWED_CHAT_ID: '123456789' } as NodeJS.ProcessEnv).TELEGRAM_ALLOWED_CHAT_ID).toBe(123456789)
+  })
+})
