@@ -33,18 +33,19 @@ function serial() {
   }
 }
 
-export function createTelegramBot(opts: { token: string; allowedChatId: number | undefined; assistant: Assistant }) {
+export function createTelegramBot(opts: { token: string; allowedChatId: number | undefined; assistant: Assistant | null }) {
   const bot = new Bot(opts.token)
   const queue = serial()
 
   // Modo configuración: sin chat autorizado, el bot solo dice tu chat id y no toca el agente.
-  if (opts.allowedChatId === undefined) {
+  if (opts.allowedChatId === undefined || !opts.assistant) {
     bot.command('start', (ctx) =>
       ctx.reply(`Tu chat id es ${ctx.chat.id}. Ponlo en TELEGRAM_ALLOWED_CHAT_ID y reinicia el asistente.`),
     )
     log.warn('telegram', 'modo configuración: TELEGRAM_ALLOWED_CHAT_ID vacío')
     return { bot, send: async () => {} }
   }
+  const assistant = opts.assistant
 
   // Allowlist antes de cualquier otro handler.
   bot.use(async (ctx, next) => {
@@ -67,14 +68,14 @@ export function createTelegramBot(opts: { token: string; allowedChatId: number |
   }
 
   bot.command('start', (ctx) => ctx.reply('Listo. Comandos: /hoy, /cierre, /semana, /reset. O escríbeme.'))
-  bot.command('hoy', (ctx) => reply(ctx, async () => (await opts.assistant.brief()).text))
-  bot.command('cierre', (ctx) => reply(ctx, () => opts.assistant.evening()))
-  bot.command('semana', (ctx) => reply(ctx, () => opts.assistant.weekly()))
+  bot.command('hoy', (ctx) => reply(ctx, async () => (await assistant.brief()).text))
+  bot.command('cierre', (ctx) => reply(ctx, () => assistant.evening()))
+  bot.command('semana', (ctx) => reply(ctx, () => assistant.weekly()))
   bot.command('reset', async (ctx) => {
-    opts.assistant.resetChat()
+    assistant.resetChat()
     await ctx.reply('Conversación reiniciada.')
   })
-  bot.on('message:text', (ctx) => reply(ctx, () => opts.assistant.chat(ctx.message.text)))
+  bot.on('message:text', (ctx) => reply(ctx, () => assistant.chat(ctx.message.text)))
 
   bot.catch((err) => log.error('telegram', 'error del bot', { error: err.message }))
 
