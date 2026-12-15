@@ -64,7 +64,7 @@ describe('Assistant', () => {
     expect(res.text).toContain('14:00–15:30  Portafolio')
     // El system prompt lleva el perfil y la fecha local correcta
     expect(model.calls[0]!.systemPrompt).toContain('Proyecto clave')
-    expect(model.calls[0]!.systemPrompt).toContain('Hoy es 2026-12-15')
+    expect(model.calls[0]!.systemPrompt).toContain('Hoy es martes 2026-12-15')
     // Lo que el modelo vio de la agenda incluye el evento de F1 en hora local
     expect(JSON.stringify(model.calls[1]!.messages)).toContain('2026-12-15T09:00')
   })
@@ -105,11 +105,11 @@ describe('Assistant', () => {
     expect(gym[0]!.calendarId).toBe(asistente)
   })
 
-  it('sin Craft ni calendario el agente no recibe tools', async () => {
+  it('sin Craft ni calendario el agente solo tiene calcular_hora', async () => {
     const model = new ScriptedModel([{ text: 'hola' }])
     const assistant = new Assistant({ config, model, profile: '-', calendar: null, craft: null })
     await assistant.chat('hola')
-    expect(model.calls[0]!.toolNames).toEqual([])
+    expect(model.calls[0]!.toolNames).toEqual(['calcular_hora'])
     expect(model.calls[0]!.systemPrompt).toContain('Craft no está conectado')
   })
 })

@@ -41,7 +41,7 @@ describe('tools de calendario', () => {
     api = new InMemoryCalendarApi()
     api.calendars.push({ id: 'madrid', nombre: 'Real Madrid' })
     asistenteId = await api.createCalendar('Asistente')
-    tools = createCalendarTools({ api, timeZone: TZ, assistantCalendarId: async () => asistenteId })
+    tools = createCalendarTools({ api, timeZone: TZ, assistantCalendarId: async () => asistenteId, now: () => new Date('2026-12-14T12:00:00Z') })
   })
 
   it('ver_agenda junta todos los calendarios en hora local', async () => {
@@ -105,6 +105,12 @@ describe('tools de calendario', () => {
 
     expect(res.creado).toBe(false)
     expect(res.conflictos).toEqual([expect.objectContaining({ titulo: 'Dentista', inicio: '2026-12-17T07:30' })])
+  })
+
+  it('rechaza bloques que ya pasaron', async () => {
+    await expect(
+      tools.bloquearTiempo.invoke({ titulo: 'x', inicio: '2026-12-13T10:00', fin: '2026-12-13T11:00', aceptarConflicto: false }),
+    ).rejects.toThrow(/ya pasó/)
   })
 
   it('rechaza bloques con horas incoherentes', async () => {
