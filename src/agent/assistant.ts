@@ -9,6 +9,7 @@ import { Brief, renderBrief } from './brief'
 import { addGuardrails } from './guardrails'
 import { briefAsk, eveningAsk, systemPrompt, weeklyAsk } from './prompts'
 import { createCalendarTools, type CalendarToolsContext } from './tools/calendar'
+import { createTimeTool, nowLabel, weekdayOf } from './tools/time'
 
 export interface AssistantDeps {
   config: Config
@@ -29,7 +30,10 @@ export class Assistant {
   private readonly untrustedTools: string[]
 
   constructor(private readonly deps: AssistantDeps) {
-    const calendarTools = deps.calendar ? createCalendarTools(deps.calendar).all : []
+    const calendarTools = [
+      createTimeTool({ timeZone: deps.config.USER_TIMEZONE, now: deps.now }),
+      ...(deps.calendar ? createCalendarTools({ now: deps.now, ...deps.calendar }).all : []),
+    ]
     const extra = deps.extraTools ?? []
     this.tools = [...calendarTools, ...extra, ...(deps.craft ? [deps.craft] : [])]
 
@@ -48,7 +52,7 @@ export class Assistant {
       model: this.deps.model,
       systemPrompt: systemPrompt({
         profile: this.deps.profile,
-        today: this.today(),
+        today: `${weekdayOf(this.today())} ${this.today()}`,
         timeZone: this.deps.config.USER_TIMEZONE,
         craft: Boolean(this.deps.craft) || Boolean(this.deps.extraTools?.length),
       }),
@@ -84,14 +88,19 @@ export class Assistant {
     return run
   }
 
+  /** Cada mensaje lleva la hora actual: el modelo no tiene reloj. */
+  private stamp(text: string) {
+    return `[Ahora: ${nowLabel(this.deps.config.USER_TIMEZONE, this.deps.now?.() ?? new Date())}]\n${text}`
+  }
+
   chat(text: string): Promise<string> {
-    return this.serial(async () => (await this.conversation().invoke(text)).toString().trim())
+    return this.serial(async () => (await this.conversation().invoke(this.stamp(text))).toString().trim())
   }
 
   brief(): Promise<{ brief: Brief; text: string; toolsUsadas: string[] }> {
     return this.serial(async () => {
       const today = this.today()
-      const result = await this.conversation().invoke(briefAsk(today, addDays(today, 1)), { structuredOutputSchema: Brief })
+      const result = await this.conversation().invoke(this.stamp(briefAsk(today, addDays(today, 1))), { structuredOutputSchema: Brief })
       const brief = Brief.parse(result.structuredOutput)
       const toolsUsadas = (result.invocationState.toolsUsadas as string[] | undefined) ?? []
       return { brief, text: renderBrief(brief), toolsUsadas }
@@ -101,14 +110,14 @@ export class Assistant {
   evening(): Promise<string> {
     return this.serial(async () => {
       const today = this.today()
-      return (await this.conversation().invoke(eveningAsk(today, addDays(today, 1)))).toString().trim()
+      return (await this.conversation().invoke(this.stamp(eveningAsk(today, addDays(today, 1))))).toString().trim()
     })
   }
 
   weekly(): Promise<string> {
     return this.serial(async () => {
       const from = addDays(this.today(), 1)
-      return (await this.conversation().invoke(weeklyAsk(from, addDays(from, 6)))).toString().trim()
+      return (await this.conversation().invoke(this.stamp(weeklyAsk(from, addDays(from, 6))))).toString().trim()
     })
   }
 

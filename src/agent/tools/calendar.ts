@@ -11,6 +11,8 @@ export interface CalendarToolsContext {
   timeZone: string
   /** Id del calendario "Asistente" (creado por la app). Es el único donde se escribe. */
   assistantCalendarId: () => Promise<string>
+  /** Para tests: fija "ahora". */
+  now?: () => Date
 }
 
 const MAX_DIAS_CONSULTA = 31
@@ -114,6 +116,10 @@ export function createCalendarTools(ctx: CalendarToolsContext) {
     callback: async ({ titulo, inicio, fin, repetir, aceptarConflicto }) => {
       if (fin <= inicio) throw new Error('"fin" debe ser posterior a "inicio"')
       if (fin.slice(0, 10) !== inicio.slice(0, 10)) throw new Error('Un bloque no puede cruzar medianoche')
+      const ahora = ctx.now?.() ?? new Date()
+      if (localToInstant(fin, ctx.timeZone) <= ahora) {
+        throw new Error(`Ese horario ya pasó (ahora son las ${local(ahora)}). Usa calcular_hora para horas relativas.`)
+      }
       const recurrencia = repetir ? [buildRRule(repetir)] : undefined
 
       const horaInicio = inicio.slice(11)

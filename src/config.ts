@@ -25,9 +25,9 @@ const schema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   ASSISTANT_CALENDAR_NAME: z.string().default('Asistente'),
 
-  // Craft (MCP oficial). Por defecto solo lectura.
+  // Craft (MCP oficial). craft_write pasa por la lista blanca de src/agent/craft-policy.ts
   CRAFT_MCP_URL: z.string().url().default('https://mcp.craft.do/my/mcp'),
-  CRAFT_TOOLS_ALLOWED: z.string().default('craft_read'),
+  CRAFT_TOOLS_ALLOWED: z.string().default('craft_read,craft_write'),
 
   // Cifrado de tokens en disco: 32 bytes en base64 (pnpm gen:key)
   TOKEN_ENCRYPTION_KEY: z.string().optional(),

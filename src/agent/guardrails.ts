@@ -13,11 +13,13 @@ import {
 
 import { log } from '../lib/log'
 
+import { checkCraftCommand } from './craft-policy'
+
 /** Tools internas del SDK que siempre se permiten (p. ej. la salida estructurada). */
 const INTERNAL_TOOLS = new Set(['strands_structured_output'])
 
 /** Tools que escriben. Llevan un tope por invocación para cortar bucles. */
-export const WRITE_TOOLS = new Set(['bloquear_tiempo', 'quitar_bloque'])
+export const WRITE_TOOLS = new Set(['bloquear_tiempo', 'quitar_bloque', 'craft_write'])
 export const MAX_WRITES_PER_INVOCATION = 10
 
 export const UNTRUSTED_NOTICE =
@@ -56,7 +58,18 @@ export function addGuardrails(agent: Agent, opts: GuardrailOptions) {
       return
     }
 
-    // 2. Tope de escrituras por invocación.
+    // 2. Craft: cada comando pasa por la lista blanca (crear tareas, notas y recordatorios; nunca borrar ni mover).
+    if (name === 'craft_write') {
+      const command = (event.toolUse.input as { command?: unknown })?.command
+      const check = checkCraftCommand(typeof command === 'string' ? command : '')
+      if (!check.ok) {
+        event.cancel = `Bloqueado: ${check.motivo}. Solo puedes crear/actualizar tareas, añadir notas y recordatorios.`
+        log.warn('guardrail', 'comando de Craft bloqueado')
+        return
+      }
+    }
+
+    // 3. Tope de escrituras por invocación.
     if (WRITE_TOOLS.has(name)) {
       if ((state.escrituras ?? 0) >= MAX_WRITES_PER_INVOCATION) {
         event.cancel = `Límite de ${MAX_WRITES_PER_INVOCATION} cambios en la agenda por mensaje. Pide confirmación al usuario.`
@@ -75,7 +88,7 @@ export function addGuardrails(agent: Agent, opts: GuardrailOptions) {
     state.toolsUsadas = [...(state.toolsUsadas ?? []), name]
     log.info('tool', `${name} ${event.result.status}`)
 
-    // 3. Contenido externo marcado como datos (mitiga prompt injection desde notas).
+    // 4. Contenido externo marcado como datos (mitiga prompt injection desde notas).
     if (untrusted.has(name) && event.result.status === 'success') {
       event.result = new ToolResultBlock({
         toolUseId,

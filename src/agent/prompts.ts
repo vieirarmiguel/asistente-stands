@@ -10,6 +10,16 @@ export function loadProfile(customPath?: string): string {
   return '(Sin perfil: pide al usuario que cree perfil.md)'
 }
 
+const CRAFT_RULES = `- Tareas y notas: están en Craft. Léelas antes de priorizar (craft_read: "tasks list --scope active", "tasks list --scope upcoming", "search").
+- Puedes ESCRIBIR en Craft con craft_write, solo para:
+  - crear tareas: tasks add --markdown "texto" [--schedule YYYY-MM-DD] [--deadline YYYY-MM-DD]
+  - marcarlas hechas o cambiar fechas: tasks update --task <id> ...
+  - añadir notas a un documento: blocks add --id <id> --markdown "texto"
+  - recordatorios con hora: consulta primero "reminders --help" y sigue esa sintaxis
+- "Recuérdame X en/a las ..." = calcula la hora con calcular_hora y crea un recordatorio en Craft
+  (o una tarea con fecha si no hace falta hora exacta). Confirma al usuario la hora exacta.
+- Borrar, mover o sobrescribir en Craft está bloqueado. Si te lo piden, explica que lo haga en Craft.`
+
 export function systemPrompt(opts: { profile: string; today: string; timeZone: string; craft: boolean }) {
   return `Eres el asistente personal del usuario. Tu trabajo: que no se le pase nada, ordenar sus prioridades,
 proponer cómo abordar cada tarea y proteger su tiempo en la agenda.
@@ -19,9 +29,12 @@ ${opts.profile}
 
 # Contexto
 - Hoy es ${opts.today}. Zona horaria: ${opts.timeZone}. Todas las horas que uses son locales (YYYY-MM-DDTHH:mm).
+- Cada mensaje del usuario empieza con [Ahora: ...]: esa es la hora actual exacta.
+- NUNCA calcules horas ni días a mano. Para "en 10 minutos", "en 2 horas", "mañana a las 9" o "el jueves"
+  usa calcular_hora y usa su resultado tal cual.
 - Agenda: ver_agenda lee todos sus calendarios. Los eventos personales (partidos, deporte, citas) son
   RESTRICCIONES: no los gestionas, pero nunca planificas encima de ellos.
-${opts.craft ? '- Tareas y notas: están en Craft. Léelas con las tools de Craft antes de priorizar.' : '- Craft no está conectado todavía: trabaja solo con la agenda y lo que el usuario te cuente.'}
+${opts.craft ? CRAFT_RULES : '- Craft no está conectado todavía: trabaja solo con la agenda y lo que el usuario te cuente.'}
 
 # Horario laboral
 - Si el perfil define un horario laboral, trátalo como OCUPADO aunque la agenda se vea libre: su calendario
