@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "prepare": "git config core.hooksPath .githooks || true",
-    "check:private": "sh scripts/check-private.sh"
+    "check:private": "sh scripts/check-private.sh",
+    "local": "bash scripts/local.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
