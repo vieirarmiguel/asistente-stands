@@ -67,13 +67,26 @@ export function createTelegramBot(opts: { token: string; allowedChatId: number |
     }
   }
 
-  bot.command('start', (ctx) => ctx.reply('Listo. Comandos: /hoy, /cierre, /semana, /reset. O escríbeme.'))
+  bot.command('start', (ctx) =>
+    ctx.reply('Listo. Comandos: /hoy, /cierre, /semana, /memoria, /olvidar <id>, /reset. O escríbeme.'),
+  )
+  bot.command('memoria', async (ctx) => {
+    const recuerdos = assistant.listMemory()
+    const text = recuerdos.length
+      ? recuerdos.map((r) => `[${r.id}] (${r.tema}) ${r.texto}`).join('\n') + '\n\nPara borrar uno: /olvidar <id>'
+      : 'Aún no he guardado nada. Cuéntame algo y lo recordaré.'
+    for (const part of splitMessage(text)) await ctx.reply(part)
+  })
+  bot.command('olvidar', async (ctx) => {
+    const id = ctx.match.trim()
+    await ctx.reply(id && assistant.forget(id) ? `Olvidado (${id}).` : 'Uso: /olvidar <id> (los ids salen en /memoria)')
+  })
   bot.command('hoy', (ctx) => reply(ctx, async () => (await assistant.brief()).text))
   bot.command('cierre', (ctx) => reply(ctx, () => assistant.evening()))
   bot.command('semana', (ctx) => reply(ctx, () => assistant.weekly()))
   bot.command('reset', async (ctx) => {
     assistant.resetChat()
-    await ctx.reply('Conversación reiniciada.')
+    await ctx.reply('Conversación reiniciada. La memoria se mantiene (/memoria).')
   })
   bot.on('message:text', (ctx) => reply(ctx, () => assistant.chat(ctx.message.text)))
 
