@@ -1,0 +1,32 @@
+// Chat por terminal, sin Telegram. Ideal para probar con LM Studio (MODEL_PROVIDER=local) o grabar la demo.
+//   pnpm cli            → chat
+//   pnpm cli hoy        → brief del día
+import { createInterface } from 'node:readline'
+
+import { bootstrap } from './bootstrap'
+import { config } from './config'
+
+process.env.LOG_SILENT ??= '1'
+const { assistant, craft } = await bootstrap(config)
+const cmd = process.argv[2]
+
+if (cmd === 'hoy') {
+  console.log((await assistant.brief()).text)
+} else if (cmd === 'cierre') {
+  console.log(await assistant.evening())
+} else if (cmd === 'semana') {
+  console.log(await assistant.weekly())
+} else {
+  const rl = createInterface({ input: process.stdin, output: process.stdout, prompt: 'tú › ' })
+  console.log(`Asistente (${config.MODEL_PROVIDER}). Escribe "salir" para terminar.\n`)
+  rl.prompt()
+  for await (const line of rl) {
+    const text = line.trim()
+    if (text === 'salir') break
+    if (text) console.log(`\nasistente › ${await assistant.chat(text)}\n`)
+    rl.prompt()
+  }
+  rl.close()
+}
+
+await craft?.disconnect().catch(() => {})

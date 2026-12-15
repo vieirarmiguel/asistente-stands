@@ -1,0 +1,87 @@
+// Canal Telegram con long polling: el servidor no expone ningún puerto ni URL pública.
+// Solo responde al chat autorizado; cualquier otro mensaje se ignora en silencio.
+import { Bot, type Context } from 'grammy'
+
+import type { Assistant } from '../agent/assistant'
+import { log } from '../lib/log'
+
+export const TELEGRAM_LIMIT = 4000
+
+export const isAllowedChat = (chatId: number | undefined, allowed: number | undefined) =>
+  allowed !== undefined && chatId === allowed
+
+export function splitMessage(text: string, limit = TELEGRAM_LIMIT): string[] {
+  if (text.length <= limit) return [text]
+  const parts: string[] = []
+  let rest = text
+  while (rest.length > limit) {
+    const cut = rest.lastIndexOf('\n', limit) > limit / 2 ? rest.lastIndexOf('\n', limit) : limit
+    parts.push(rest.slice(0, cut))
+    rest = rest.slice(cut).replace(/^\n/, '')
+  }
+  if (rest) parts.push(rest)
+  return parts
+}
+
+/** Una petición al agente a la vez: evita invocaciones concurrentes sobre el mismo historial. */
+function serial() {
+  let tail: Promise<unknown> = Promise.resolve()
+  return <T>(job: () => Promise<T>): Promise<T> => {
+    const run = tail.then(job, job)
+    tail = run.catch(() => {})
+    return run
+  }
+}
+
+export function createTelegramBot(opts: { token: string; allowedChatId: number | undefined; assistant: Assistant }) {
+  const bot = new Bot(opts.token)
+  const queue = serial()
+
+  // Modo configuración: sin chat autorizado, el bot solo dice tu chat id y no toca el agente.
+  if (opts.allowedChatId === undefined) {
+    bot.command('start', (ctx) =>
+      ctx.reply(`Tu chat id es ${ctx.chat.id}. Ponlo en TELEGRAM_ALLOWED_CHAT_ID y reinicia el asistente.`),
+    )
+    log.warn('telegram', 'modo configuración: TELEGRAM_ALLOWED_CHAT_ID vacío')
+    return { bot, send: async () => {} }
+  }
+
+  // Allowlist antes de cualquier otro handler.
+  bot.use(async (ctx, next) => {
+    if (!isAllowedChat(ctx.chat?.id, opts.allowedChatId)) {
+      log.warn('telegram', 'mensaje ignorado de chat no autorizado')
+      return
+    }
+    await next()
+  })
+
+  const reply = async (ctx: Context, job: () => Promise<string>) => {
+    await ctx.replyWithChatAction('typing').catch(() => {})
+    try {
+      const text = await queue(job)
+      for (const part of splitMessage(text || '(sin respuesta)')) await ctx.reply(part)
+    } catch (err) {
+      log.error('telegram', 'fallo del asistente', { error: (err as Error).message })
+      await ctx.reply(`No pude completar eso: ${(err as Error).message}`)
+    }
+  }
+
+  bot.command('start', (ctx) => ctx.reply('Listo. Comandos: /hoy, /cierre, /semana, /reset. O escríbeme.'))
+  bot.command('hoy', (ctx) => reply(ctx, async () => (await opts.assistant.brief()).text))
+  bot.command('cierre', (ctx) => reply(ctx, () => opts.assistant.evening()))
+  bot.command('semana', (ctx) => reply(ctx, () => opts.assistant.weekly()))
+  bot.command('reset', async (ctx) => {
+    opts.assistant.resetChat()
+    await ctx.reply('Conversación reiniciada.')
+  })
+  bot.on('message:text', (ctx) => reply(ctx, () => opts.assistant.chat(ctx.message.text)))
+
+  bot.catch((err) => log.error('telegram', 'error del bot', { error: err.message }))
+
+  /** Envío proactivo (avisos programados): siempre al chat autorizado y a ningún otro. */
+  const send = async (text: string) => {
+    for (const part of splitMessage(text)) await bot.api.sendMessage(opts.allowedChatId!, part)
+  }
+
+  return { bot, send }
+}
