@@ -82,6 +82,11 @@ pnpm start          # bot de Telegram + avisos programados
 
 Para el modo local, usa un modelo con buen *tool calling* y arranca el servidor de LM Studio en el puerto 1234.
 
+## Voz
+
+Mándale una nota de voz por Telegram: la transcribe (`gpt-transcribe`, unos $0.0045 por minuto), te muestra lo que
+entendió (🎙️) y actúa igual que con texto. Máximo 3 minutos por nota. Requiere `OPENAI_API_KEY`.
+
 ## Memoria
 
 Dos capas, ambas cifradas en `data/` y fuera de git:
