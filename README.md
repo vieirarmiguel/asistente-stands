@@ -13,7 +13,7 @@ el domingo.
 - **Chat**: "bloquéame el gimnasio todos los días de 7 a 8", "¿qué tengo el jueves?", "¿qué hago con X?".
 - **Rutinas**: se crean una vez como eventos recurrentes en el calendario "Asistente".
 - **Respeta tu vida**: partidos, F1 o tu fútbol son restricciones; nunca planifica encima.
-- **Modelo híbrido**: Claude/OpenAI por API en producción, LM Studio en local, o un modelo falso para tests.
+- **IA local, en la nube o híbrida**: LM Studio + whisper.cpp en tu Mac, OpenAI/Anthropic por API, o local con respaldo en la nube.
 
 ## Arquitectura
 
@@ -71,21 +71,53 @@ pnpm cli hoy        # brief del día
 pnpm start          # bot de Telegram + avisos programados
 ```
 
-## Modelo híbrido
+## Modos de IA: local, nube o híbrido
 
-| `MODEL_PROVIDER` | Uso | Variables |
-|---|---|---|
-| `anthropic` | Producción | `ANTHROPIC_API_KEY`, `MODEL_ID` opcional |
-| `openai` | Producción | `OPENAI_API_KEY`, `MODEL_ID` |
-| `local` | LM Studio en tu Mac (demo 100% local) | `MODEL_ID` (id en LM Studio), `LOCAL_BASE_URL` |
-| `fake` | Demo y tests sin tokens | — |
+Una variable, `AI_MODE`, decide dónde piensa el asistente y dónde transcribe tu voz:
 
-Para el modo local, usa un modelo con buen *tool calling* y arranca el servidor de LM Studio en el puerto 1234.
+| `AI_MODE` | Cerebro | Voz | Si tu Mac está apagada | La IA ve tus datos en… |
+|---|---|---|---|---|
+| `nube` | OpenAI o Anthropic por API | OpenAI | Funciona | El proveedor de la nube |
+| `local` | LM Studio en tu Mac | whisper.cpp en tu Mac | No responde | Solo tu Mac |
+| `hibrido` | LM Studio → si no responde, la nube | whisper.cpp → si no, OpenAI | Responde la nube | Tu Mac; la nube solo cuando hace de respaldo |
+
+En híbrido, cuando responde la nube te lo dice (☁️), para que siempre sepas si tus datos salieron de tu equipo.
+Si el modelo local no empieza a responder en `LOCAL_TIMEOUT_MS` (90 s), usa la nube, y durante
+`LOCAL_COOLDOWN_MS` (5 min) va directo a la nube para no esperar en cada mensaje. `/modo` (o `pnpm cli modo`)
+muestra el modo y si LM Studio y whisper responden.
+
+Telegram, Google Calendar y Craft son servicios en la nube en cualquier modo: "local" se refiere a la IA.
+
+### Configurar lo local (una vez)
+
+**Cerebro: LM Studio**
+1. Descarga un modelo con buen *tool calling* (p. ej. Qwen 3.5 9B) y súbele el contexto a 16k o más.
+2. Developer → Start Server (puerto 1234). Copia el identificador del modelo.
+
+**Voz: whisper.cpp**
+```bash
+brew install whisper.cpp ffmpeg
+mkdir -p ~/modelos && cd ~/modelos
+curl -LO https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin
+whisper-server -m ~/modelos/ggml-large-v3-turbo-q5_0.bin --convert -l es --port 8080
+```
+`--convert` usa ffmpeg para leer las notas de voz de Telegram (OGG). Si tu Mac va justa, usa `ggml-small.bin`.
+
+**`.env`**
+```
+AI_MODE=hibrido                 # local | nube | hibrido
+LOCAL_MODEL_ID=qwen3.5-9b       # el identificador de LM Studio
+CLOUD_PROVIDER=openai           # openai | anthropic
+CLOUD_MODEL_ID=gpt-6-luna
+OPENAI_API_KEY=sk-...
+```
+
+El formato anterior (`MODEL_PROVIDER` + `MODEL_ID`) sigue funcionando. `MODEL_PROVIDER=fake` es la demo sin tokens.
 
 ## Voz
 
-Mándale una nota de voz por Telegram: la transcribe (`gpt-transcribe`, unos $0.0045 por minuto), te muestra lo que
-entendió (🎙️) y actúa igual que con texto. Máximo 3 minutos por nota. Requiere `OPENAI_API_KEY`.
+Mándale una nota de voz por Telegram: la transcribe (en tu Mac con whisper.cpp, o con `gpt-transcribe` en la nube,
+unos $0.0045 por minuto), te muestra lo que entendió (🎙️) y actúa igual que con texto. Máximo 3 minutos por nota.
 
 ## Memoria
 
@@ -105,7 +137,7 @@ Cada vez que guarda algo te lo dice (🧠). En Telegram: `/memoria` para verla, 
 ```bash
 DEMO=1 pnpm cli          # chat con agenda, tareas y perfil ficticios
 DEMO=1 pnpm cli hoy      # brief ficticio
-DEMO=1 MODEL_PROVIDER=local MODEL_ID=<modelo> pnpm cli   # 100% local, sin datos reales
+DEMO=1 AI_MODE=local pnpm cli   # 100% local y sin datos reales
 ```
 
 Es el mismo agente, con las mismas tools y guardrails; solo cambian los datos (`src/demo.ts`).

@@ -1,38 +1,42 @@
-// El switch híbrido: el mismo agente corre con un modelo por API, con LM Studio en tu Mac
-// o con un modelo falso (tests, cero tokens). Solo cambia MODEL_PROVIDER.
+// Crea el modelo según el modo de IA (ver src/ai.ts). El agente no sabe ni le importa cuál es.
 import type { Model } from '@strands-agents/sdk'
 
-import { requireVars, type Config } from '../config'
+import { resolveAi, type AiPlan, type Notices } from '../ai'
+import type { Config } from '../config'
 
-export async function createModel(config: Config): Promise<Model> {
-  switch (config.MODEL_PROVIDER) {
-    case 'anthropic': {
-      const { ANTHROPIC_API_KEY } = requireVars(config, ['ANTHROPIC_API_KEY'], 'el modelo de Anthropic')
-      const { AnthropicModel } = await import('@strands-agents/sdk/models/anthropic')
-      return new AnthropicModel({ apiKey: ANTHROPIC_API_KEY, modelId: config.MODEL_ID ?? 'claude-sonnet-5-5' })
-    }
+import { FallbackModel } from './fallback-model'
 
-    case 'openai': {
-      const { OPENAI_API_KEY, MODEL_ID } = requireVars(config, ['OPENAI_API_KEY', 'MODEL_ID'], 'el modelo de OpenAI')
-      const { OpenAIModel } = await import('@strands-agents/sdk/models/openai')
-      return new OpenAIModel({ apiKey: OPENAI_API_KEY, modelId: MODEL_ID })
-    }
+async function cloudModel(cloud: NonNullable<AiPlan['cloud']>): Promise<Model> {
+  if (cloud.provider === 'anthropic') {
+    const { AnthropicModel } = await import('@strands-agents/sdk/models/anthropic')
+    return new AnthropicModel({ apiKey: cloud.apiKey, modelId: cloud.modelId })
+  }
+  const { OpenAIModel } = await import('@strands-agents/sdk/models/openai')
+  return new OpenAIModel({ apiKey: cloud.apiKey, modelId: cloud.modelId })
+}
 
-    case 'local': {
-      // LM Studio expone una API compatible con OpenAI. Usamos chat completions, que es lo que soporta.
-      const { MODEL_ID } = requireVars(config, ['MODEL_ID'], 'el modelo local (id del modelo en LM Studio)')
-      const { OpenAIModel } = await import('@strands-agents/sdk/models/openai')
-      return new OpenAIModel({
-        api: 'chat',
-        apiKey: 'lm-studio',
-        modelId: MODEL_ID,
-        clientConfig: { baseURL: config.LOCAL_BASE_URL },
-      })
-    }
+async function localModel(local: NonNullable<AiPlan['local']>): Promise<Model> {
+  // LM Studio expone una API compatible con OpenAI (chat completions).
+  const { OpenAIModel } = await import('@strands-agents/sdk/models/openai')
+  return new OpenAIModel({ api: 'chat', apiKey: 'lm-studio', modelId: local.modelId, clientConfig: { baseURL: local.baseUrl } })
+}
 
+export async function createModel(config: Config, notices?: Notices): Promise<Model> {
+  const plan = resolveAi(config)
+  switch (plan.mode) {
     case 'fake': {
       const { ScriptedModel } = await import('./scripted-model')
       return new ScriptedModel([])
     }
+    case 'nube':
+      return cloudModel(plan.cloud!)
+    case 'local':
+      return localModel(plan.local!)
+    case 'hibrido':
+      return new FallbackModel(await localModel(plan.local!), await cloudModel(plan.cloud!), {
+        timeoutMs: config.LOCAL_TIMEOUT_MS,
+        cooldownMs: config.LOCAL_COOLDOWN_MS,
+        onFallback: (reason) => notices?.push(`☁️ Respondí con la nube: el modelo local ${reason}.`),
+      })
   }
 }

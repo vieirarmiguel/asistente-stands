@@ -2,8 +2,10 @@
 //   pnpm cli            → chat
 //   pnpm cli hoy        → brief del día
 //   pnpm cli memoria    → lo que el asistente recuerda de ti
+//   pnpm cli modo       → qué IA se usa (local / nube / híbrido) y si lo local responde
 import { createInterface } from 'node:readline'
 
+import { aiStatus } from './ai'
 import { bootstrap } from './bootstrap'
 import { config } from './config'
 
@@ -15,6 +17,8 @@ if (cmd === 'hoy') {
   console.log((await assistant.brief()).text)
 } else if (cmd === 'cierre') {
   console.log(await assistant.evening())
+} else if (cmd === 'modo') {
+  console.log(await aiStatus(config))
 } else if (cmd === 'memoria') {
   const recuerdos = assistant.listMemory()
   console.log(recuerdos.length ? recuerdos.map((r) => `[${r.id}] (${r.tema}) ${r.texto}`).join('\n') : '(memoria vacía)')
@@ -22,7 +26,7 @@ if (cmd === 'hoy') {
   console.log(await assistant.weekly())
 } else {
   const rl = createInterface({ input: process.stdin, output: process.stdout, prompt: 'tú › ' })
-  console.log(`Asistente (${config.MODEL_PROVIDER}). Escribe "salir" para terminar.\n`)
+  console.log(`Asistente. ${await aiStatus(config)}\nEscribe "salir" para terminar.\n`)
   rl.prompt()
   for await (const line of rl) {
     const text = line.trim()

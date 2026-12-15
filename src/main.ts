@@ -1,10 +1,11 @@
 // Proceso principal: bot de Telegram (long polling) + avisos programados.
+import { aiStatus } from './ai'
 import { bootstrap } from './bootstrap'
 import { createTelegramBot } from './channels/telegram'
 import { config, requireVars } from './config'
 import { log } from './lib/log'
 import { startScheduler } from './scheduler'
-import { createOpenAITranscriber } from './channels/voice'
+import { createTranscriber } from './channels/voice'
 
 const { TELEGRAM_BOT_TOKEN } = requireVars(config, ['TELEGRAM_BOT_TOKEN'], 'el bot de Telegram')
 const setupMode = config.TELEGRAM_ALLOWED_CHAT_ID === undefined
@@ -16,7 +17,8 @@ const { bot, send } = createTelegramBot({
   token: TELEGRAM_BOT_TOKEN,
   allowedChatId: config.TELEGRAM_ALLOWED_CHAT_ID,
   assistant: runtime?.assistant ?? null,
-  transcribe: createOpenAITranscriber(config),
+  transcribe: runtime ? createTranscriber(config, runtime.notices) : null,
+  status: () => aiStatus(config),
 })
 
 const jobs = runtime ? startScheduler(config, runtime.assistant, send) : []

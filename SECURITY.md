@@ -59,9 +59,10 @@ revisarla y borrar con `/memoria` y `/olvidar <id>`. El agente no puede editar `
 
 **Lo que sale de tu equipo, y a dónde:**
 
-- **Al proveedor del modelo** (OpenAI o Anthropic): el perfil, las tareas que lee de Craft y los eventos de la agenda,
-  en cada invocación. Según sus políticas, los datos que se envían por API no se usan para entrenar por defecto.
-  Si quieres que no salga nada, usa `MODEL_PROVIDER=local`.
+- **Al proveedor del modelo** (OpenAI o Anthropic), en modo `nube`: el perfil, las tareas que lee de Craft, los eventos
+  de la agenda y tus notas de voz, en cada invocación. Según sus políticas, los datos que se envían por API no se usan
+  para entrenar por defecto. Con `AI_MODE=local` la IA y la voz corren en tu Mac y no sale nada al proveedor.
+  En `hibrido` solo sale cuando la nube hace de respaldo, y el bot te lo avisa (☁️) cada vez.
 - **A Telegram**: los mensajes del bot. Los chats con bots no tienen cifrado de extremo a extremo.
   No le pidas al asistente que te mande contraseñas ni datos que no pondrías en un chat normal.
 

@@ -61,7 +61,7 @@ describe('variables vacías en .env', () => {
     const config = loadConfig({ TELEGRAM_ALLOWED_CHAT_ID: '', LOCAL_BASE_URL: ' ', MODEL_PROVIDER: '' } as NodeJS.ProcessEnv)
     expect(config.TELEGRAM_ALLOWED_CHAT_ID).toBeUndefined()
     expect(config.LOCAL_BASE_URL).toBe('http://localhost:1234/v1')
-    expect(config.MODEL_PROVIDER).toBe('anthropic')
+    expect(config.MODEL_PROVIDER).toBeUndefined()
   })
 
   it('un chat id real se respeta', () => {

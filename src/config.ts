@@ -9,15 +9,26 @@ const schema = z.object({
   // Perfil privado (fuera de git). En el servidor: dentro del volumen data/
   PERFIL_PATH: z.string().optional(),
 
-  // Modelo: el switch híbrido
-  MODEL_PROVIDER: z.enum(['anthropic', 'openai', 'local', 'fake']).default('anthropic'),
+  // Modo de IA: local (todo en tu Mac), nube (por API) o hibrido (local primero, nube de respaldo)
+  AI_MODE: z.enum(['local', 'nube', 'hibrido']).optional(),
+  CLOUD_PROVIDER: z.enum(['openai', 'anthropic']).optional(),
+  CLOUD_MODEL_ID: z.string().optional(),
+  LOCAL_MODEL_ID: z.string().optional(),
+  /** En híbrido: si el modelo local no empieza a responder en este tiempo, responde la nube. */
+  LOCAL_TIMEOUT_MS: z.coerce.number().int().min(5_000).default(90_000),
+  /** En híbrido: tras un fallo del local, cuánto tiempo ir directo a la nube antes de reintentar. */
+  LOCAL_COOLDOWN_MS: z.coerce.number().int().min(0).default(5 * 60_000),
+
+  // Formato anterior (sigue funcionando): MODEL_PROVIDER + MODEL_ID. "fake" = demo/tests sin tokens.
+  MODEL_PROVIDER: z.enum(['anthropic', 'openai', 'local', 'fake']).optional(),
   MODEL_ID: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   LOCAL_BASE_URL: z.string().url().default('http://localhost:1234/v1'), // LM Studio
 
-  // Voz: transcripción de notas de voz (usa OPENAI_API_KEY)
+  // Voz: en la nube con OpenAI (VOICE_MODEL); en local con whisper.cpp (whisper-server) en tu Mac
   VOICE_MODEL: z.string().default('gpt-transcribe'),
+  VOICE_LOCAL_URL: z.string().url().default('http://127.0.0.1:8080'),
 
   // Telegram: solo responde a este chat
   TELEGRAM_BOT_TOKEN: z.string().optional(),
