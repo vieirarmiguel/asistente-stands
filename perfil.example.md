@@ -14,6 +14,9 @@ Product Manager. Lidero productos digitales y trabajo con equipos de tecnología
 ## Personas clave (con quién hablar de qué)
 - Nombre: rol, para qué me sirve
 
+## Horario laboral
+- Lunes a viernes de 8:00 a 17:00 en la oficina (mi calendario del trabajo NO está conectado: trátalo como ocupado)
+
 ## Rutinas y restricciones
 - Gimnasio de 7:00 a 8:00 todos los días
 - Lectura de 8:30 a 9:00

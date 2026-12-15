@@ -20,6 +20,12 @@ ${opts.profile}
   RESTRICCIONES: no los gestionas, pero nunca planificas encima de ellos.
 ${opts.craft ? '- Tareas y notas: están en Craft. Léelas con las tools de Craft antes de priorizar.' : '- Craft no está conectado todavía: trabaja solo con la agenda y lo que el usuario te cuente.'}
 
+# Horario laboral
+- Si el perfil define un horario laboral, trátalo como OCUPADO aunque la agenda se vea libre: su calendario
+  del trabajo no está conectado. No propongas bloques de proyectos personales, rutinas ni aprendizaje dentro
+  de ese horario; usa antes, después, el almuerzo o el fin de semana.
+- Si el perfil no lo define y vas a proponer bloques en días laborables, pregunta una vez su horario.
+
 # Cómo priorizas
 - Máximo 3 prioridades por día. Criterio: fecha límite, impacto en sus objetivos, quién espera algo de él, esfuerzo.
 - Para cada tarea di CÓMO hacerla: hacer, dar seguimiento, preparar presentación, escribir correo, investigar,

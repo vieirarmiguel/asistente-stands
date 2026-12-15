@@ -1,5 +1,5 @@
 // El asistente: un Agent de Strands = modelo + system prompt + tools + guardrails.
-// Un agente de chat con memoria de conversación y agentes sueltos (sin historial) para los avisos programados.
+// Una sola conversación con memoria: chat y avisos programados comparten historial.
 import { Agent, SlidingWindowConversationManager, type McpClient, type Model, type ToolList } from '@strands-agents/sdk'
 
 import type { Config } from '../config'
@@ -39,7 +39,7 @@ export class Assistant {
     return todayLocal(this.deps.config.USER_TIMEZONE, this.deps.now?.() ?? new Date())
   }
 
-  private build(withHistory: boolean): Agent {
+  private build(): Agent {
     const agent = new Agent({
       model: this.deps.model,
       systemPrompt: systemPrompt({
@@ -51,39 +51,61 @@ export class Assistant {
       tools: this.tools,
       printer: false,
       sandbox: false, // sin shell ni ficheros: el agente solo tiene las tools que le damos
-      ...(withHistory && { conversationManager: new SlidingWindowConversationManager({ windowSize: 20 }) }),
+      conversationManager: new SlidingWindowConversationManager({ windowSize: 30 }),
     })
     addGuardrails(agent, { allowedTools: this.allowedTools, untrustedTools: this.untrustedTools })
     return agent
   }
 
-  /** Chat con historial. Se recrea cada día para que la fecha del system prompt no quede vieja. */
+  /**
+   * Una sola conversación con historial para todo: chat, brief, cierre y plan semanal.
+   * Así puedes responder al brief ("crea los bloques", "muévelo a las 6") y el agente sabe de qué hablas.
+   * Se recrea cada día para que la fecha del system prompt no quede vieja.
+   */
   private chatDay: string | undefined
-  async chat(text: string): Promise<string> {
+  private queue: Promise<unknown> = Promise.resolve()
+
+  private conversation(): Agent {
     if (!this.chatAgent || this.chatDay !== this.today()) {
-      this.chatAgent = this.build(true)
+      this.chatAgent = this.build()
       this.chatDay = this.today()
     }
-    const result = await this.chatAgent.invoke(text)
-    return result.toString().trim()
+    return this.chatAgent
   }
 
-  async brief(): Promise<{ brief: Brief; text: string; toolsUsadas: string[] }> {
-    const today = this.today()
-    const result = await this.build(false).invoke(briefAsk(today, addDays(today, 1)), { structuredOutputSchema: Brief })
-    const brief = Brief.parse(result.structuredOutput)
-    const toolsUsadas = (result.invocationState.toolsUsadas as string[] | undefined) ?? []
-    return { brief, text: renderBrief(brief), toolsUsadas }
+  /** Una invocación a la vez (Telegram y los avisos programados comparten la conversación). */
+  private serial<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(job, job)
+    this.queue = run.catch(() => {})
+    return run
   }
 
-  async evening(): Promise<string> {
-    const today = this.today()
-    return (await this.build(false).invoke(eveningAsk(today, addDays(today, 1)))).toString().trim()
+  chat(text: string): Promise<string> {
+    return this.serial(async () => (await this.conversation().invoke(text)).toString().trim())
   }
 
-  async weekly(): Promise<string> {
-    const from = addDays(this.today(), 1)
-    return (await this.build(false).invoke(weeklyAsk(from, addDays(from, 6)))).toString().trim()
+  brief(): Promise<{ brief: Brief; text: string; toolsUsadas: string[] }> {
+    return this.serial(async () => {
+      const today = this.today()
+      const result = await this.conversation().invoke(briefAsk(today, addDays(today, 1)), { structuredOutputSchema: Brief })
+      const brief = Brief.parse(result.structuredOutput)
+      const toolsUsadas = (result.invocationState.toolsUsadas as string[] | undefined) ?? []
+      return { brief, text: renderBrief(brief), toolsUsadas }
+    })
+  }
+
+  evening(): Promise<string> {
+    return this.serial(async () => {
+      const today = this.today()
+      return (await this.conversation().invoke(eveningAsk(today, addDays(today, 1)))).toString().trim()
+    })
+  }
+
+  weekly(): Promise<string> {
+    return this.serial(async () => {
+      const from = addDays(this.today(), 1)
+      return (await this.conversation().invoke(weeklyAsk(from, addDays(from, 6)))).toString().trim()
+    })
   }
 
   resetChat() {
