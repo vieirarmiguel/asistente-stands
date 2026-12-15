@@ -69,6 +69,21 @@ describe('Assistant', () => {
     expect(JSON.stringify(model.calls[1]!.messages)).toContain('2026-12-15T09:00')
   })
 
+  it('después del brief, "crea los bloques" funciona porque comparten conversación', async () => {
+    const { api, model, assistant, asistente } = await setup([
+      { tools: [{ name: STRUCTURED_OUTPUT_TOOL, input: brief }] },
+      { tools: [{ name: 'bloquear_tiempo', input: { titulo: 'Portafolio', inicio: '2026-12-15T14:00', fin: '2026-12-15T15:30' } }] },
+      { text: 'Bloque creado: Portafolio de 14:00 a 15:30.' },
+    ])
+
+    await assistant.brief()
+    await assistant.chat('crea los bloques')
+
+    // El modelo ve el brief anterior al recibir "crea los bloques"
+    expect(JSON.stringify(model.calls[1]!.messages)).toContain('Publicar caso de estudio')
+    expect(api.events.filter((e) => e.calendarId === asistente).map((e) => e.titulo)).toEqual(['Portafolio'])
+  })
+
   it('el chat crea una rutina recurrente en el calendario Asistente', async () => {
     const { api, assistant, asistente } = await setup([
       {
