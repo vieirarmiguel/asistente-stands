@@ -7,6 +7,9 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
+# 'lms' se instala en ~/.lmstudio/bin y solo se añade al PATH de zsh; este script corre en bash.
+[[ -d "$HOME/.lmstudio/bin" ]] && PATH="$HOME/.lmstudio/bin:$PATH"
+
 # --- Lee una variable del .env sin ejecutarlo (evita sorpresas con caracteres raros) ---------
 env_get() {
   local value
