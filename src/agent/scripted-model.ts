@@ -23,7 +23,7 @@ export class ScriptedModel extends Model<BaseModelConfig> {
   private config: BaseModelConfig = { modelId: 'scripted', contextWindowLimit: 100_000 }
   private nextId = 1
   /** Lo que el agente le pasó al modelo en cada llamada: útil para aserciones. */
-  readonly calls: Array<{ messages: Message[]; toolNames: string[]; systemPrompt: string }> = []
+  readonly calls: Array<{ messages: Message[]; toolNames: string[]; systemPrompt: string; toolChoice?: StreamOptions['toolChoice'] }> = []
 
   constructor(private readonly script: ScriptedReply[]) {
     super()
@@ -43,6 +43,7 @@ export class ScriptedModel extends Model<BaseModelConfig> {
       messages: [...messages],
       toolNames: (options?.toolSpecs ?? []).map((spec) => spec.name),
       systemPrompt: typeof prompt === 'string' ? prompt : JSON.stringify(prompt ?? ''),
+      toolChoice: options?.toolChoice,
     })
 
     const reply = this.script.shift() ?? { text: 'Modo demo: no hay más respuestas en el guion.' }
