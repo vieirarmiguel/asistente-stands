@@ -85,3 +85,54 @@ export function renderBrief(b: Brief): string {
 
   return out.join('\n').trim()
 }
+
+// --- Robustez: modelos pequeños --------------------------------------------------------------
+
+/**
+ * Saca un objeto JSON de una respuesta de texto: quita el razonamiento (<think>), los bloques ```json
+ * y lo que haya alrededor. Devuelve null si no hay un objeto válido.
+ */
+export function extractJson(text: string): unknown {
+  const sinThink = text.replace(/<think>[\s\S]*?<\/think>/gi, '')
+  const fenced = sinThink.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1]
+  const candidato = fenced ?? sinThink
+  const inicio = candidato.indexOf('{')
+  const fin = candidato.lastIndexOf('}')
+  if (inicio < 0 || fin <= inicio) return null
+  try {
+    return JSON.parse(candidato.slice(inicio, fin + 1))
+  } catch {
+    return null
+  }
+}
+
+export const briefJsonAsk = `Devuelve el brief SOLO como un objeto JSON, sin texto antes ni después, con esta forma:
+{"titular": "...", "agenda": [{"hora": "HH:mm", "titulo": "..."}],
+ "prioridades": [{"tarea": "...", "porQue": "...", "como": "hacer|dar_seguimiento|preparar_presentacion|escribir_correo|investigar|delegar|agendar", "primerPaso": "...", "conQuien": "opcional"}],
+ "bloquesSugeridos": [{"titulo": "...", "inicio": "YYYY-MM-DDTHH:mm", "fin": "YYYY-MM-DDTHH:mm"}],
+ "alertas": ["..."]}
+Máximo 3 prioridades, 3 bloques y 3 alertas.`
+
+interface Franja {
+  inicio: string
+  fin: string
+}
+
+/**
+ * Filtra en código los bloques que el modelo propone: fuera los que ya pasaron, los incoherentes,
+ * los que chocan con la agenda y los que se solapan entre sí. Así el brief nunca muestra propuestas imposibles.
+ */
+export function cleanSuggestions(brief: Brief, opts: { ahora: string; ocupado: Franja[] }): { brief: Brief; descartados: number } {
+  const choca = (a: Franja, b: Franja) => a.inicio < b.fin && b.inicio < a.fin
+  const aceptados: Franja[] = []
+  for (const s of brief.bloquesSugeridos) {
+    const valido =
+      s.fin > s.inicio &&
+      s.inicio >= opts.ahora &&
+      !opts.ocupado.some((o) => choca(s, o)) &&
+      !aceptados.some((o) => choca(s, o))
+    if (valido) aceptados.push(s)
+  }
+  const bloquesSugeridos = brief.bloquesSugeridos.filter((s) => aceptados.includes(s))
+  return { brief: { ...brief, bloquesSugeridos }, descartados: brief.bloquesSugeridos.length - bloquesSugeridos.length }
+}

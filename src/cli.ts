@@ -11,6 +11,10 @@ import { config } from './config'
 import { toPlainText } from './lib/plain-text'
 
 process.env.LOG_SILENT ??= '1'
+process.on('uncaughtException', (err) => {
+  console.error(`\n✖ ${err.message}\n  (pnpm cli modo para revisar la configuración de IA)`)
+  process.exit(1)
+})
 const { assistant, craft } = await bootstrap(config)
 const cmd = process.argv[2]
 
