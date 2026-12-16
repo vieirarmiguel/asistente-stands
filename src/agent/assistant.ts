@@ -15,6 +15,7 @@ import { createCalendarTools, type CalendarToolsContext } from './tools/calendar
 import { createMemoryTools } from './tools/memory'
 import { createTimeTool, nowLabel, weekdayOf } from './tools/time'
 import { formatAgenda, isLeisure } from './agenda'
+import { claimsAction, HONESTY_WARNING } from './honesty'
 
 export interface AssistantDeps {
   config: Config
@@ -151,8 +152,14 @@ export class Assistant {
 
   chat(text: string): Promise<string> {
     return this.serial(async () => {
-      const { value, memoria } = await this.run(async (a) => (await a.invoke(this.stamp(text))).toString().trim())
-      return Assistant.withMemory(value, memoria)
+      const { value, memoria } = await this.run(async (a) => {
+        const r = await a.invoke(this.stamp(text))
+        return { text: r.toString().trim(), tools: (r.invocationState.toolsUsadas as string[] | undefined) ?? [] }
+      })
+      // ¿Afirma un cambio que no ocurrió? Cambios reales = agenda (📅/🗑️), memoria (🧠) o escritura en Craft.
+      const huboCambios = this.cambiosAgenda.length > 0 || this.memory.cambios.length > 0 || value.tools.includes('craft_write')
+      const aviso = !huboCambios && claimsAction(value.text) ? `\n\n${HONESTY_WARNING}` : ''
+      return Assistant.withMemory(value.text + aviso, memoria)
     })
   }
 
