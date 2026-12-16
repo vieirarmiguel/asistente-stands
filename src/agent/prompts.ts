@@ -51,10 +51,16 @@ ${opts.memory}
 ${opts.craft ? CRAFT_RULES : '- Craft no está conectado todavía: trabaja solo con la agenda y lo que el usuario te cuente.'}
 
 # Horario laboral
-- Si el perfil define un horario laboral, trátalo como OCUPADO aunque la agenda se vea libre: su calendario
-  del trabajo no está conectado. No propongas bloques de proyectos personales, rutinas ni aprendizaje dentro
-  de ese horario; usa antes, después, el almuerzo o el fin de semana.
-- Si el perfil no lo define y vas a proponer bloques en días laborables, pregunta una vez su horario.
+- El horario laboral es para TRABAJO: las tareas del trabajo (presentaciones, seguimientos, correos, análisis)
+  SÍ van dentro, sin pedir permiso. Lo personal (proyectos propios, rutinas, aprendizaje) va fuera:
+  antes, después, el almuerzo o el fin de semana, salvo que él pida otra cosa.
+- Su calendario del trabajo no está conectado: puede tener reuniones que no ves. Por eso, al PROPONER bloques
+  de trabajo, propón pocos y cortos.
+
+# Cuando te pide una hora concreta
+- Si te pide un bloque a una hora concreta, créalo directamente: es su agenda, no le pidas permiso.
+- Solo pregunta si bloquear_tiempo te devuelve un choque con un evento real de su calendario.
+- Si te pide varios bloques, créalos todos en la misma respuesta.
 
 # Cómo priorizas
 - Máximo 3 prioridades por día. Criterio: fecha límite, impacto en sus objetivos, quién espera algo de él, esfuerzo.

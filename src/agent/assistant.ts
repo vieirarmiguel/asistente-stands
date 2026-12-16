@@ -50,6 +50,8 @@ export class Assistant {
   private readonly untrustedTools: string[]
   readonly memory: MemoryStore
   private readonly history: ConversationBackend
+  /** Cambios reales en la agenda durante el mensaje en curso: el código los muestra (📅), no el modelo. */
+  private cambiosAgenda: string[] = []
 
   constructor(private readonly deps: AssistantDeps) {
     this.memory = deps.memory ?? new MemoryStore(inMemory(), deps.now)
@@ -58,7 +60,14 @@ export class Assistant {
     const calendarTools = [
       createTimeTool({ timeZone: deps.config.USER_TIMEZONE, now: deps.now }),
       ...createMemoryTools(this.memory),
-      ...(deps.calendar ? createCalendarTools({ now: deps.now, leisure: deps.config.LEISURE_CALENDARS, ...deps.calendar }).all : []),
+      ...(deps.calendar
+        ? createCalendarTools({
+            now: deps.now,
+            leisure: deps.config.LEISURE_CALENDARS,
+            onChange: (c) => this.cambiosAgenda.push(c),
+            ...deps.calendar,
+          }).all
+        : []),
     ]
     const extra = deps.extraTools ?? []
     this.tools = [...calendarTools, ...extra, ...(deps.craft ? [deps.craft] : [])]
@@ -113,10 +122,11 @@ export class Assistant {
   /** Ejecuta una invocación, guarda la conversación y añade (por código) los cambios de memoria. */
   private async run<T>(job: (agent: Agent) => Promise<T>): Promise<{ value: T; memoria: string }> {
     this.memory.cambios = []
+    this.cambiosAgenda = []
     const agent = this.conversation()
     try {
       const value = await job(agent)
-      const avisos = [...(this.deps.notices?.drain() ?? []), ...this.memory.cambios.map((c) => `🧠 ${c}`)]
+      const avisos = [...this.cambiosAgenda, ...(this.deps.notices?.drain() ?? []), ...this.memory.cambios.map((c) => `🧠 ${c}`)]
       return { value, memoria: avisos.join('\n') }
     } finally {
       this.history.save(agent.messages.map((m) => m.toJSON()))

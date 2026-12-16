@@ -15,7 +15,8 @@ Product Manager. Lidero productos digitales y trabajo con equipos de tecnología
 - Nombre: rol, para qué me sirve
 
 ## Horario laboral
-- Lunes a viernes de 8:00 a 17:00 en la oficina (mi calendario del trabajo NO está conectado: trátalo como ocupado)
+- Lunes a viernes de 8:00 a 17:00 en la oficina. Ahí van mis tareas de trabajo; lo personal, fuera.
+  Mi calendario del trabajo NO está conectado: puedo tener reuniones que no ves.
 
 ## Rutinas y restricciones
 - Gimnasio de 7:00 a 8:00 todos los días
