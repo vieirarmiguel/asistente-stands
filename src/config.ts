@@ -19,6 +19,8 @@ const schema = z.object({
   /** En híbrido: tras un fallo del local, cuánto tiempo ir directo a la nube antes de reintentar. */
   LOCAL_COOLDOWN_MS: z.coerce.number().int().min(0).default(5 * 60_000),
 
+  /** En híbrido, las tareas pesadas (presentación, investigación, análisis…) van a la nube. 'local' lo apaga. */
+  HYBRID_HEAVY: z.enum(['nube', 'local']).default('nube'),
   /** En híbrido, dónde corre el brief de la mañana: nube (mejor criterio, segundos) o local. */
   HYBRID_BRIEF: z.enum(['nube', 'local']).default('nube'),
   /** Calendarios de ocio (contiene el texto, separado por comas): se marcan como [ocio] para el agente. */

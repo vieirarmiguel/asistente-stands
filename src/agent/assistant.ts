@@ -16,6 +16,7 @@ import { createMemoryTools } from './tools/memory'
 import { createTimeTool, nowLabel, weekdayOf } from './tools/time'
 import { formatAgenda, isLeisure } from './agenda'
 import { claimsAction, HONESTY_WARNING } from './honesty'
+import { routeRequest } from './router'
 
 export interface AssistantDeps {
   config: Config
@@ -40,6 +41,8 @@ export interface AssistantDeps {
   briefFormat?: 'structured' | 'json'
   /** Envuelve la ejecución del brief (p. ej. híbrido: forzar la nube solo para el brief). */
   routeBrief?: <T>(job: () => Promise<T>) => Promise<T>
+  /** Ejecuta un trabajo en la nube (solo en híbrido). Sin esto, el ruteo por tarea está apagado. */
+  useCloud?: <T>(job: () => Promise<T>) => Promise<T>
   /** Para tests: fija "hoy". */
   now?: () => Date
 }
@@ -152,14 +155,23 @@ export class Assistant {
 
   chat(text: string): Promise<string> {
     return this.serial(async () => {
-      const { value, memoria } = await this.run(async (a) => {
-        const r = await a.invoke(this.stamp(text))
-        return { text: r.toString().trim(), tools: (r.invocationState.toolsUsadas as string[] | undefined) ?? [] }
-      })
+      // Ruteo por tarea (híbrido): lo pesado a la nube, lo ligero en local. /nube y /local lo fuerzan.
+      const decision = routeRequest(text)
+      const enNube = Boolean(this.deps.useCloud) && decision.ruta === 'nube'
+      const ejecutar = () =>
+        this.run(async (a) => {
+          const r = await a.invoke(this.stamp(decision.texto))
+          return { text: r.toString().trim(), tools: (r.invocationState.toolsUsadas as string[] | undefined) ?? [] }
+        })
+      const { value, memoria } = await (enNube ? this.deps.useCloud!(ejecutar) : ejecutar())
+
       // ¿Afirma un cambio que no ocurrió? Cambios reales = agenda (📅/🗑️), memoria (🧠) o escritura en Craft.
       const huboCambios = this.cambiosAgenda.length > 0 || this.memory.cambios.length > 0 || value.tools.includes('craft_write')
-      const aviso = !huboCambios && claimsAction(value.text) ? `\n\n${HONESTY_WARNING}` : ''
-      return Assistant.withMemory(value.text + aviso, memoria)
+      const avisos = [
+        enNube ? `☁️ Usé la nube: ${decision.motivo}. (Escribe /local delante para hacerlo en tu Mac.)` : '',
+        !huboCambios && claimsAction(value.text) ? HONESTY_WARNING : '',
+      ].filter(Boolean)
+      return Assistant.withMemory([value.text, ...avisos].join('\n\n'), memoria)
     })
   }
 

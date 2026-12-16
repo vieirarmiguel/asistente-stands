@@ -87,7 +87,7 @@ export function createTelegramBot(opts: {
   }
 
   bot.command('start', (ctx) =>
-    ctx.reply('Listo. Comandos: /hoy, /cierre, /semana, /memoria, /olvidar <id>, /modo, /reset. O escríbeme o mándame una nota de voz.'),
+    ctx.reply('Listo. Comandos: /hoy, /cierre, /semana, /memoria, /olvidar <id>, /modo, /reset. Escribe /nube o /local delante de un pedido para elegir dónde lo hago. O escríbeme o mándame una nota de voz.'),
   )
   bot.command('modo', async (ctx) => ctx.reply(opts.status ? await opts.status() : 'Sin información de modo.'))
   bot.command('memoria', async (ctx) => {

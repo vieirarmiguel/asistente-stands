@@ -88,7 +88,12 @@ muestra el modo y si LM Studio y whisper responden.
 
 Telegram, Google Calendar y Craft son servicios en la nube en cualquier modo: "local" se refiere a la IA.
 
-**Híbrido por tarea** (`HYBRID_BRIEF`, por defecto `nube`): en híbrido, el chat y las acciones van al modelo local y el
+**Ruteo por tarea en híbrido** (`HYBRID_HEAVY`, por defecto `nube`): lo pesado (presentación, investigación, análisis,
+estrategia, propuesta, documento, post de LinkedIn o un mensaje muy largo) va a la nube; lo ligero (agenda,
+recordatorios, preguntas rápidas) se queda gratis en tu Mac. Cada uso de la nube se avisa con ☁️ y su motivo.
+`/nube <pedido>` y `/local <pedido>` lo fuerzan. Las reglas están en `src/agent/router.ts`.
+
+**Brief en híbrido** (`HYBRID_BRIEF`, por defecto `nube`): en híbrido, el chat y las acciones van al modelo local y el
 brief de la mañana a la nube, que tiene mejor criterio y tarda segundos. Con `HYBRID_BRIEF=local`, también el brief es local.
 
 **Velocidad del brief:** el código lee la agenda y las tareas y se las entrega al modelo ya preparadas: una llamada en

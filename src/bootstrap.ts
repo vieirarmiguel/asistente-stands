@@ -33,9 +33,16 @@ export async function bootstrap(config: Config) {
   // Cómo se hace el brief según el modo de IA
   const briefLocal = plan.mode === 'local' || (plan.mode === 'hibrido' && config.HYBRID_BRIEF === 'local')
   const briefFormat = briefLocal ? ('json' as const) : ('structured' as const)
+  const useCloud =
+    model instanceof FallbackModel && config.HYBRID_HEAVY === 'nube'
+      ? <T>(job: () => Promise<T>) => model.usingFallback(job)
+      : undefined
   const routeBrief =
     model instanceof FallbackModel && config.HYBRID_BRIEF === 'nube'
-      ? <T>(job: () => Promise<T>) => model.usingFallback(job)
+      ? <T,>(job: () => Promise<T>) => {
+          notices.push('☁️ Brief preparado en la nube (HYBRID_BRIEF=nube); el chat sigue en local.')
+          return model.usingFallback(job)
+        }
       : undefined
 
   if (config.DEMO) {
@@ -52,6 +59,7 @@ export async function bootstrap(config: Config) {
       readTasks: demo.readTasks,
       briefFormat,
       routeBrief,
+      useCloud,
     })
     log.info('boot', 'MODO DEMO: datos ficticios')
     return { assistant, craft: null, notices }
@@ -76,6 +84,7 @@ export async function bootstrap(config: Config) {
     readTasks: craft ? craftTasksReader(craft) : undefined,
     briefFormat,
     routeBrief,
+    useCloud,
   })
 
   log.info('boot', 'asistente listo', { calendario: Boolean(google), craft: Boolean(craft) })
