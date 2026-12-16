@@ -16,7 +16,7 @@ describe('routeRequest', () => {
     ['Analiza este caso: el proveedor incumple el SLA otra vez', 'nube'],
     ['Escríbeme un post de LinkedIn sobre mi asistente', 'nube'],
     ['Bloquéame de 9 a 10 para la presentación', 'local'], // agenda, aunque diga "presentación"
-    ['Recuérdame llamar a Michael en 10 minutos', 'local'],
+    ['Recuérdame llamar a Carlos en 10 minutos', 'local'],
     ['¿Qué tengo mañana?', 'local'],
     ['/nube ¿qué tengo mañana?', 'nube'],
     ['/local hazme la presentación', 'local'],
