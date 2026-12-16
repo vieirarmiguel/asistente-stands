@@ -12,6 +12,7 @@ import {
 } from '@strands-agents/sdk'
 
 import { log } from '../lib/log'
+import { office } from '../office/bus'
 
 import { checkCraftCommand } from './craft-policy'
 
@@ -55,6 +56,7 @@ export function addGuardrails(agent: Agent, opts: GuardrailOptions) {
     if (!INTERNAL_TOOLS.has(name) && !allowed.has(name)) {
       event.cancel = `La tool "${name}" no está permitida para este asistente.`
       log.warn('guardrail', 'tool bloqueada', { name })
+      office.publish({ t: 'guardia', texto: `Bloqueé "${name}": no está permitida` })
       return
     }
 
@@ -65,6 +67,7 @@ export function addGuardrails(agent: Agent, opts: GuardrailOptions) {
       if (!check.ok) {
         event.cancel = `Bloqueado: ${check.motivo}. Solo puedes crear/actualizar tareas, añadir notas y recordatorios.`
         log.warn('guardrail', 'comando de Craft bloqueado')
+        office.publish({ t: 'guardia', texto: `Bloqueé un comando de Craft: ${check.motivo}` })
         return
       }
     }
@@ -74,10 +77,12 @@ export function addGuardrails(agent: Agent, opts: GuardrailOptions) {
       if ((state.escrituras ?? 0) >= MAX_WRITES_PER_INVOCATION) {
         event.cancel = `Límite de ${MAX_WRITES_PER_INVOCATION} cambios en la agenda por mensaje. Pide confirmación al usuario.`
         log.warn('guardrail', 'tope de escrituras', { name })
+        office.publish({ t: 'guardia', texto: `Frené: más de ${MAX_WRITES_PER_INVOCATION} cambios en un mensaje` })
         return
       }
       state.escrituras = (state.escrituras ?? 0) + 1
     }
+    if (!INTERNAL_TOOLS.has(name)) office.publish({ t: 'tool', nombre: name, fase: 'inicio' })
   })
 
   agent.addHook(AfterToolCallEvent, (event) => {
@@ -87,6 +92,7 @@ export function addGuardrails(agent: Agent, opts: GuardrailOptions) {
 
     state.toolsUsadas = [...(state.toolsUsadas ?? []), name]
     log.info('tool', `${name} ${event.result.status}`)
+    if (!INTERNAL_TOOLS.has(name)) office.publish({ t: 'tool', nombre: name, fase: 'fin', ok: event.result.status === 'success' })
 
     // 4. Contenido externo marcado como datos (mitiga prompt injection desde notas).
     if (untrusted.has(name) && event.result.status === 'success') {

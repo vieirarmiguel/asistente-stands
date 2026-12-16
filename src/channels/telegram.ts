@@ -5,6 +5,7 @@ import { Bot, type Context } from 'grammy'
 import type { Assistant } from '../agent/assistant'
 import { log } from '../lib/log'
 import { toPlainText } from '../lib/plain-text'
+import { office } from '../office/bus'
 
 import { handleVoice, type Transcriber } from './voice'
 
@@ -75,8 +76,9 @@ export function createTelegramBot(opts: {
     const keepTyping = setInterval(typing, 4_000)
     const slowNotice = setTimeout(() => void ctx.reply('⏳ Sigo en ello, el modelo local está pensando…').catch(() => {}), SLOW_NOTICE_MS)
     try {
-      const text = await queue(job)
-      for (const part of splitMessage(toPlainText(text) || '(sin respuesta)')) await ctx.reply(part)
+      const text = toPlainText(await queue(job)) || '(sin respuesta)'
+      office.publish({ t: 'out', texto: text })
+      for (const part of splitMessage(text)) await ctx.reply(part)
     } catch (err) {
       log.error('telegram', 'fallo del asistente', { error: (err as Error).message })
       await ctx.reply(`No pude completar eso: ${(err as Error).message}`)
@@ -101,22 +103,25 @@ export function createTelegramBot(opts: {
     const id = ctx.match.trim()
     await ctx.reply(id && assistant.forget(id) ? `Olvidado (${id}).` : 'Uso: /olvidar <id> (los ids salen en /memoria)')
   })
-  bot.command('hoy', (ctx) => reply(ctx, async () => (await assistant.brief()).text))
-  bot.command('cierre', (ctx) => reply(ctx, () => assistant.evening()))
-  bot.command('semana', (ctx) => reply(ctx, () => assistant.weekly()))
+  const entra = (texto: string) => office.publish({ t: 'in', canal: 'telegram', texto })
+  bot.command('hoy', (ctx) => (entra('/hoy'), reply(ctx, async () => (await assistant.brief()).text)))
+  bot.command('cierre', (ctx) => (entra('/cierre'), reply(ctx, () => assistant.evening())))
+  bot.command('semana', (ctx) => (entra('/semana'), reply(ctx, () => assistant.weekly())))
   bot.command('reset', async (ctx) => {
     assistant.resetChat()
     await ctx.reply('Conversación reiniciada. La memoria se mantiene (/memoria).')
   })
-  bot.on('message:text', (ctx) => reply(ctx, () => assistant.chat(ctx.message.text)))
+  bot.on('message:text', (ctx) => (entra(ctx.message.text), reply(ctx, () => assistant.chat(ctx.message.text))))
 
   bot.on('message:voice', (ctx) => {
     const transcribe = opts.transcribe
     if (!transcribe) return ctx.reply('La voz no está disponible en este modo. Revisa /modo.')
     const voice = ctx.message.voice
+    office.publish({ t: 'in', canal: 'voz', texto: `Nota de voz (${voice.duration} s)` })
     return reply(ctx, () =>
       handleVoice({
         duration: voice.duration,
+        onTranscribed: (texto) => office.publish({ t: 'transcrito', texto }),
         download: async () => {
           const file = await ctx.getFile()
           // La URL lleva el token del bot: nunca se registra.
@@ -134,7 +139,9 @@ export function createTelegramBot(opts: {
 
   /** Envío proactivo (avisos programados): siempre al chat autorizado y a ningún otro. */
   const send = async (text: string) => {
-    for (const part of splitMessage(toPlainText(text))) await bot.api.sendMessage(opts.allowedChatId!, part)
+    const plano = toPlainText(text)
+    office.publish({ t: 'out', texto: plano })
+    for (const part of splitMessage(plano)) await bot.api.sendMessage(opts.allowedChatId!, part)
   }
 
   return { bot, send }

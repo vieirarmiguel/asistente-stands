@@ -39,6 +39,9 @@ const schema = z.object({
   VOICE_MODEL: z.string().default('gpt-transcribe'),
   VOICE_LOCAL_URL: z.string().url().default('http://127.0.0.1:8080'),
 
+  // Oficina: visualización en vivo en http://127.0.0.1:OFFICE_PORT (solo tu Mac). 0 = apagada.
+  OFFICE_PORT: z.coerce.number().int().min(0).max(65535).default(4321),
+
   // Telegram: solo responde a este chat
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_ALLOWED_CHAT_ID: z.coerce.number().int().optional(),

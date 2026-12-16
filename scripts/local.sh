@@ -83,4 +83,5 @@ trap cleanup EXIT
 
 # --- 3. Asistente --------------------------------------------------------------------------------
 echo "3/3 Asistente (Ctrl+C para apagar todo)"
+echo "    oficina en vivo: http://127.0.0.1:$(env_get OFFICE_PORT 4321)"
 pnpm start

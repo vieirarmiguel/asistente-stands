@@ -31,6 +31,7 @@ export async function bootstrap(config: Config) {
   log.info('boot', `IA → ${describeAi(plan)}${plan.mode === 'hibrido' ? ` · brief en ${config.HYBRID_BRIEF}` : ''}`)
 
   // Cómo se hace el brief según el modo de IA
+  const brain = plan.mode === 'nube' ? ('nube' as const) : ('local' as const)
   const briefLocal = plan.mode === 'local' || (plan.mode === 'hibrido' && config.HYBRID_BRIEF === 'local')
   const briefFormat = briefLocal ? ('json' as const) : ('structured' as const)
   const useCloud =
@@ -60,9 +61,10 @@ export async function bootstrap(config: Config) {
       briefFormat,
       routeBrief,
       useCloud,
+      brain,
     })
     log.info('boot', 'MODO DEMO: datos ficticios')
-    return { assistant, craft: null, notices }
+    return { assistant, craft: null, notices, plan }
   }
 
   const google = createGoogleCalendar(config)
@@ -85,8 +87,9 @@ export async function bootstrap(config: Config) {
     briefFormat,
     routeBrief,
     useCloud,
+    brain,
   })
 
   log.info('boot', 'asistente listo', { calendario: Boolean(google), craft: Boolean(craft) })
-  return { assistant, craft, notices }
+  return { assistant, craft, notices, plan }
 }
