@@ -182,6 +182,17 @@ Abre **Oficina** desde Spotlight o el Dock: arranca el asistente, abre la oficin
 
 La página solo **muestra** el estado (un vigía pregunta cada 3 s a LM Studio y whisper); no tiene botones que enciendan nada, así que ninguna web que visites puede arrancar procesos en tu Mac.
 
+### Escribirle desde la oficina
+
+Debajo del chat hay una caja para escribirle sin abrir Telegram (también /hoy, /cierre y /semana). Es el mismo asistente, la misma conversación y los mismos guardrails; los mensajes van de uno en uno, vengan de donde vengan. Tu mensaje y la respuesta se copian en Telegram con 💻 para que el historial del móvil quede completo (`OFFICE_MIRROR=0` lo apaga; `OFFICE_CHAT=0` quita la caja).
+
+Cómo se evita que otra web abierta en tu navegador le escriba al asistente:
+
+- La página lleva un **token secreto nuevo en cada arranque**; otras webs no pueden leerlo.
+- El servidor solo acepta mensajes con **Origin** de la propia oficina, en **JSON** y con ese token.
+- Exige **Host** `127.0.0.1`/`localhost` en todo, así el DNS rebinding no puede ni leer tu chat.
+- Máximo 4000 caracteres y 3 mensajes en espera.
+
 ### Qué se ve
 
 Mientras el bot corre, abre **http://127.0.0.1:4321** (`pnpm local` la abre sola; `OPEN_OFFICE=0` lo evita). Un personaje recorre la oficina según lo que el asistente hace de verdad:

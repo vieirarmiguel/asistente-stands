@@ -9,7 +9,7 @@ export type Pieza = 'local' | 'nube' | 'voz' | 'telegram' | 'agenda' | 'craft' |
 export type EstadoPieza = { estado: 'on' | 'off' | 'na'; detalle?: string }
 
 export type OfficeEvent =
-  | { t: 'in'; canal: 'telegram' | 'voz' | 'cron'; texto: string }
+  | { t: 'in'; canal: 'telegram' | 'voz' | 'cron' | 'oficina'; texto: string }
   | { t: 'transcrito'; texto: string }
   | { t: 'ruta'; ruta: Cerebro; motivo: string }
   | { t: 'piensa'; cerebro: Cerebro }

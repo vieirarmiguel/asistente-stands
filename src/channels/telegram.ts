@@ -30,7 +30,8 @@ export function splitMessage(text: string, limit = TELEGRAM_LIMIT): string[] {
 }
 
 /** Una petición al agente a la vez: evita invocaciones concurrentes sobre el mismo historial. */
-function serial() {
+export type Serial = <T>(job: () => Promise<T>) => Promise<T>
+export function serial(): Serial {
   let tail: Promise<unknown> = Promise.resolve()
   return <T>(job: () => Promise<T>): Promise<T> => {
     const run = tail.then(job, job)
@@ -46,9 +47,11 @@ export function createTelegramBot(opts: {
   transcribe?: Transcriber | null
   /** Texto de /modo: qué IA se está usando y si lo local responde. */
   status?: () => Promise<string>
+  /** Cola compartida con la oficina: un solo mensaje a la vez sobre la misma conversación. */
+  queue?: Serial
 }) {
   const bot = new Bot(opts.token)
-  const queue = serial()
+  const queue = opts.queue ?? serial()
 
   // Modo configuración: sin chat autorizado, el bot solo dice tu chat id y no toca el agente.
   if (opts.allowedChatId === undefined || !opts.assistant) {
@@ -56,7 +59,7 @@ export function createTelegramBot(opts: {
       ctx.reply(`Tu chat id es ${ctx.chat.id}. Ponlo en TELEGRAM_ALLOWED_CHAT_ID y reinicia el asistente.`),
     )
     log.warn('telegram', 'modo configuración: TELEGRAM_ALLOWED_CHAT_ID vacío')
-    return { bot, send: async () => {} }
+    return { bot, send: async () => {}, mirror: async () => {} }
   }
   const assistant = opts.assistant
 
@@ -144,5 +147,10 @@ export function createTelegramBot(opts: {
     for (const part of splitMessage(plano)) await bot.api.sendMessage(opts.allowedChatId!, part)
   }
 
-  return { bot, send }
+  /** Copia en Telegram de lo que pasa en la oficina (sin volver a publicarlo en la oficina). */
+  const mirror = async (text: string) => {
+    for (const part of splitMessage(toPlainText(text))) await bot.api.sendMessage(opts.allowedChatId!, part)
+  }
+
+  return { bot, send, mirror }
 }
