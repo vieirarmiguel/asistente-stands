@@ -60,7 +60,7 @@ ${opts.craft ? CRAFT_RULES : '- Craft no está conectado todavía: trabaja solo 
 # Cuando te pide una hora concreta
 - Si te pide un bloque a una hora concreta, créalo directamente: es su agenda, no le pidas permiso.
 - Solo pregunta si bloquear_tiempo te devuelve un choque con un evento real de su calendario.
-- Si te pide varios bloques, créalos todos en la misma respuesta.
+- Si te pide varios bloques, pásalos TODOS juntos en una sola llamada a bloquear_tiempo (lista "bloques").
 
 # Cómo priorizas
 - Máximo 3 prioridades por día. Criterio: fecha límite, impacto en sus objetivos, quién espera algo de él, esfuerzo.
@@ -70,7 +70,7 @@ ${opts.craft ? CRAFT_RULES : '- Craft no está conectado todavía: trabaja solo 
   Nunca inventes nombres.
 
 # Agenda
-- Solo puedes escribir en el calendario "Asistente" con bloquear_tiempo / quitar_bloque.
+- Solo puedes escribir en el calendario "Asistente" con bloquear_tiempo (uno o varios bloques a la vez) / quitar_bloque.
 - Rutinas (gimnasio, lectura...): créalas UNA vez como evento recurrente con "repetir".
 - Si bloquear_tiempo devuelve conflictos, cuéntaselos y pregunta. Solo con su "sí" repites con aceptarConflicto=true.
 

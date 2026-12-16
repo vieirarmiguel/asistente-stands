@@ -40,8 +40,8 @@ describe('cambios de agenda visibles', () => {
     const { api, assistant } = await setup([
       {
         tools: [
-          { name: 'bloquear_tiempo', input: { titulo: 'Presentación casos de uso', inicio: '2026-12-16T09:00', fin: '2026-12-16T10:00' } },
-          { name: 'bloquear_tiempo', input: { titulo: 'Post de LinkedIn', inicio: '2026-12-16T10:00', fin: '2026-12-16T11:00' } },
+          { name: 'bloquear_tiempo', input: { bloques: [{ titulo: 'Presentación casos de uso', inicio: '2026-12-16T09:00', fin: '2026-12-16T10:00' }] } },
+          { name: 'bloquear_tiempo', input: { bloques: [{ titulo: 'Post de LinkedIn', inicio: '2026-12-16T10:00', fin: '2026-12-16T11:00' }] } },
         ],
       },
       { text: 'Listo, los dos bloques.' },
@@ -52,6 +52,29 @@ describe('cambios de agenda visibles', () => {
     expect(api.events.map((e) => e.titulo)).toEqual(['Presentación casos de uso', 'Post de LinkedIn'])
     expect(r).toContain('📅 Creé: Presentación casos de uso · 2026-12-16 09:00–10:00')
     expect(r).toContain('📅 Creé: Post de LinkedIn · 2026-12-16 10:00–11:00')
+  })
+
+  it('el pedido que falló con Qwen: tres bloques en UNA llamada → tres 📅', async () => {
+    const { api, assistant } = await setup([
+      {
+        tools: [
+          {
+            name: 'bloquear_tiempo',
+            input: {
+              bloques: [
+                { titulo: 'Presentación casos de uso', inicio: '2026-12-16T09:00', fin: '2026-12-16T10:00' },
+                { titulo: 'Post de LinkedIn', inicio: '2026-12-16T10:00', fin: '2026-12-16T11:00' },
+                { titulo: 'Almuerzo con Lilian', inicio: '2026-12-16T12:00', fin: '2026-12-16T14:00' },
+              ],
+            },
+          },
+        ],
+      },
+      { text: 'Listo.' },
+    ])
+    const r = await assistant.chat('9 a 10 presentación, 10 a 11 post, 12 a 2 almuerzo con Lilian')
+    expect(api.events).toHaveLength(3)
+    expect(r.match(/📅 Creé/g)).toHaveLength(3)
   })
 
   it('si el modelo dice "listo" sin crear nada, no aparece ningún 📅', async () => {
