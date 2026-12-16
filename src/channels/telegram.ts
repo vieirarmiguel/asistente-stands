@@ -154,3 +154,27 @@ export function createTelegramBot(opts: {
 
   return { bot, send, mirror }
 }
+
+/**
+ * Conecta con Telegram reintentando de forma visible. grammY reintenta solo, pero en silencio y con esperas
+ * que crecen hasta 20 min: sin internet al arrancar, la recepción se quedaba "Conectando…" para siempre.
+ */
+export async function connectTelegram(
+  bot: Bot,
+  opts: { onRetry?: (enSegundos: number, error: string) => void; timeoutMs?: number; maxDelayMs?: number; sleep?: (ms: number) => Promise<void> } = {},
+) {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+  let delay = 3_000
+  for (;;) {
+    try {
+      bot.botInfo = await bot.api.getMe(AbortSignal.timeout(opts.timeoutMs ?? 15_000) as Parameters<typeof bot.api.getMe>[0])
+      return bot.botInfo
+    } catch (err) {
+      const msg = (err as Error).message
+      log.warn('telegram', 'sin conexión con Telegram: reintento', { error: msg, segundos: delay / 1000 })
+      opts.onRetry?.(Math.round(delay / 1000), msg)
+      await sleep(delay)
+      delay = Math.min(opts.maxDelayMs ?? 30_000, delay * 2)
+    }
+  }
+}

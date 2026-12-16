@@ -1,7 +1,7 @@
 // Proceso principal: bot de Telegram (long polling) + avisos programados.
 import { aiStatus, describeAi, resolveAi } from './ai'
 import { bootstrap } from './bootstrap'
-import { createTelegramBot, serial } from './channels/telegram'
+import { connectTelegram, createTelegramBot, serial } from './channels/telegram'
 import { config, requireVars } from './config'
 import { log } from './lib/log'
 import { startScheduler } from './scheduler'
@@ -76,6 +76,9 @@ async function shutdown(signal: string) {
 process.once('SIGINT', () => void shutdown('SIGINT'))
 process.once('SIGTERM', () => void shutdown('SIGTERM'))
 
+await connectTelegram(bot, {
+  onRetry: (s) => office.setSystem('telegram', 'off', `Sin conexión con Telegram. Reintento en ${s} s`),
+})
 await bot.start({
   onStart: (me) => {
     log.info('telegram', setupMode ? `@${me.username} en modo configuración: envíale /start` : `bot @${me.username} escuchando`)

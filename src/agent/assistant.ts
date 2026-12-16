@@ -22,6 +22,9 @@ import { formatAgenda, isLeisure } from './agenda'
 import { claimsAction, HONESTY_WARNING } from './honesty'
 import { routeRequest } from './router'
 
+/** Cuánto esperar a Craft antes de seguir sin él. */
+export const CRAFT_PROBE_MS = 8_000
+
 /** La invocación pasó su tiempo máximo y se canceló. */
 export class Colgado extends Error {
   constructor(readonly limiteMs: number) {
@@ -69,6 +72,10 @@ export class Assistant {
   private readonly history: ConversationBackend
   /** Cambios reales en la agenda durante el mensaje en curso: el código los muestra (📅), no el modelo. */
   private cambiosAgenda: string[] = []
+  /** Craft no respondió en el último intento: el agente trabaja sin él hasta que vuelva. */
+  private craftCaido = false
+  /** Avisos de conexión (Craft caído / vuelto) del mensaje en curso. */
+  private avisosConexion: string[] = []
   /** Escrituras (agenda, Craft, memoria) del mensaje en curso: si hubo, no es seguro reintentar en la nube. */
   private escrituras = 0
 
@@ -120,7 +127,8 @@ export class Assistant {
       model: this.deps.model,
       systemPrompt: this.prompt(),
       messages: compactHistory(this.history.load() as unknown as StoredMessage[]).map((m) => Message.fromJSON(m as never)),
-      tools: this.tools,
+      // Sin internet o con Craft caído, el agente sigue funcionando con agenda, memoria y hora
+      tools: this.craftCaido ? this.tools.filter((t) => t !== this.deps.craft) : this.tools,
       printer: false,
       sandbox: false, // sin shell ni ficheros: el agente solo tiene las tools que le damos
       conversationManager: new SlidingWindowConversationManager({ windowSize: 40 }),
@@ -155,6 +163,8 @@ export class Assistant {
     this.memory.cambios = []
     this.cambiosAgenda = []
     this.escrituras = 0
+    this.avisosConexion = []
+    await this.comprobarCraft()
     const agent = this.conversation()
     const limite = limiteMs ?? this.deps.config.INVOCATION_TIMEOUT_MS
     const inicio = Date.now()
@@ -174,7 +184,7 @@ export class Assistant {
           }, limite)
         }),
       ])
-      const avisos = [...this.cambiosAgenda, ...(this.deps.notices?.drain() ?? []), ...this.memory.cambios.map((c) => `🧠 ${c}`)]
+      const avisos = [...this.avisosConexion, ...this.cambiosAgenda, ...(this.deps.notices?.drain() ?? []), ...this.memory.cambios.map((c) => `🧠 ${c}`)]
       log.info('agente', `listo en ${Math.round((Date.now() - inicio) / 1000)} s`)
       office.publish({ t: 'listo', segundos: Math.round((Date.now() - inicio) / 1000) })
       return { value, memoria: avisos.join('\n') }
@@ -195,6 +205,44 @@ export class Assistant {
         this.chatAgent = undefined
       }
     }
+  }
+
+  /**
+   * Craft es un servicio en internet: si no responde (sin conexión, caído), antes el mensaje entero fallaba
+   * ("Version negotiation probe failed"). Ahora se prueba rápido y, si no está, se responde sin él y se avisa.
+   */
+  private async comprobarCraft() {
+    const craft = this.deps.craft
+    if (!craft) return
+    let ok = true
+    let timer: NodeJS.Timeout | undefined
+    try {
+      const probar = async () => {
+        // Tras un fallo de conexión el cliente queda "fallido" y devuelve 0 tools: hay que reconectar
+        let tools = this.craftCaido ? [] : await craft.listTools()
+        if (!tools.length) {
+          await craft.connect(true)
+          tools = await craft.listTools()
+        }
+        if (!tools.length) throw new Error('Craft no expone herramientas')
+      }
+      await Promise.race([
+        probar(),
+        new Promise((_, reject) => (timer = setTimeout(() => reject(new Error('sin respuesta')), CRAFT_PROBE_MS))),
+      ])
+    } catch (err) {
+      ok = false
+      log.warn('craft', 'no responde: sigo sin Craft', { error: (err as Error).message })
+    } finally {
+      clearTimeout(timer)
+    }
+    if (ok === !this.craftCaido) return // sin cambios
+    this.craftCaido = !ok
+    this.chatAgent = undefined // reconstruir con o sin Craft
+    office.setSystem('craft', ok ? 'on' : 'off', ok ? 'Tareas y notas' : 'Sin conexión con Craft')
+    this.avisosConexion.push(
+      ok ? '✅ Craft volvió a responder.' : '⚠️ Craft no responde (¿sin internet?): te respondo sin tus tareas ni notas de Craft.',
+    )
   }
 
   private static withMemory(text: string, memoria: string) {
