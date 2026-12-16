@@ -5,6 +5,7 @@ import { Agent, Message, SlidingWindowConversationManager, StructuredOutputError
 
 import type { Notices } from '../ai'
 import type { Config } from '../config'
+import { log } from '../lib/log'
 import { addDays, instantToLocal, localToInstant, todayLocal } from '../lib/time'
 import { inMemory, inMemoryConversation, MemoryStore, type ConversationBackend, type Recuerdo } from '../memory/store'
 
@@ -128,12 +129,38 @@ export class Assistant {
     this.memory.cambios = []
     this.cambiosAgenda = []
     const agent = this.conversation()
+    const limite = this.deps.config.INVOCATION_TIMEOUT_MS
+    const inicio = Date.now()
+    let colgado = false
+    let timer: NodeJS.Timeout | undefined
+    log.info('agente', 'pensando…')
     try {
-      const value = await job(agent)
+      // Vigilante: si el modelo o una herramienta se cuelga, se cancela y el bot no se queda mudo.
+      const value = await Promise.race([
+        job(agent),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            colgado = true
+            agent.cancel()
+            reject(new Error(`no terminé en ${Math.round(limite / 60_000)} min y cancelé el pedido. Inténtalo de nuevo (o revisa /modo)`))
+          }, limite)
+        }),
+      ])
       const avisos = [...this.cambiosAgenda, ...(this.deps.notices?.drain() ?? []), ...this.memory.cambios.map((c) => `🧠 ${c}`)]
+      log.info('agente', `listo en ${Math.round((Date.now() - inicio) / 1000)} s`)
       return { value, memoria: avisos.join('\n') }
+    } catch (err) {
+      log.error('agente', 'falló', { error: (err as Error).message, segundos: Math.round((Date.now() - inicio) / 1000) })
+      throw err
     } finally {
-      this.history.save(agent.messages.map((m) => m.toJSON()))
+      clearTimeout(timer)
+      if (colgado) {
+        // La invocación colgada puede seguir viva: se descarta este agente y el próximo mensaje usa uno nuevo
+        // (con la conversación guardada hasta el último mensaje bueno).
+        this.chatAgent = undefined
+      } else {
+        this.history.save(agent.messages.map((m) => m.toJSON()))
+      }
     }
   }
 
