@@ -13,3 +13,4 @@ perfil*.md
 *.key
 
 .DS_Store
+dist/

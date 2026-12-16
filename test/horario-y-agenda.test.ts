@@ -64,7 +64,7 @@ describe('cambios de agenda visibles', () => {
               bloques: [
                 { titulo: 'Presentación casos de uso', inicio: '2026-12-16T09:00', fin: '2026-12-16T10:00' },
                 { titulo: 'Post de LinkedIn', inicio: '2026-12-16T10:00', fin: '2026-12-16T11:00' },
-                { titulo: 'Almuerzo con Lilian', inicio: '2026-12-16T12:00', fin: '2026-12-16T14:00' },
+                { titulo: 'Almuerzo con Ana', inicio: '2026-12-16T12:00', fin: '2026-12-16T14:00' },
               ],
             },
           },
@@ -72,7 +72,7 @@ describe('cambios de agenda visibles', () => {
       },
       { text: 'Listo.' },
     ])
-    const r = await assistant.chat('9 a 10 presentación, 10 a 11 post, 12 a 2 almuerzo con Lilian')
+    const r = await assistant.chat('9 a 10 presentación, 10 a 11 post, 12 a 2 almuerzo con Ana')
     expect(api.events).toHaveLength(3)
     expect(r.match(/📅 Creé/g)).toHaveLength(3)
   })

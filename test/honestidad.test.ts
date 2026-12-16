@@ -16,7 +16,7 @@ describe('claimsAction', () => {
     'Sí, ya bloqueé el post para LinkedIn',
     'Listo, creé los tres bloques',
     'Lo eliminé de tu calendario',
-    'Guardé que Lilian es tu amiga',
+    'Guardé que Ana es tu amiga',
     'He agendado el almuerzo',
   ])('detecta: %s', (t) => expect(claimsAction(t)).toBe(true))
 

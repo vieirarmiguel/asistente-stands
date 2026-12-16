@@ -128,7 +128,7 @@ describe('tools de calendario', () => {
       bloques: [
         { titulo: 'Presentación', inicio: '2026-12-15T09:00', fin: '2026-12-15T10:00' },
         { titulo: 'Post LinkedIn', inicio: '2026-12-15T10:00', fin: '2026-12-15T11:00' },
-        { titulo: 'Almuerzo con Lilian', inicio: '2026-12-15T12:00', fin: '2026-12-15T14:00' },
+        { titulo: 'Almuerzo con Ana', inicio: '2026-12-15T12:00', fin: '2026-12-15T14:00' },
         { titulo: 'Choca con el almuerzo', inicio: '2026-12-15T13:00', fin: '2026-12-15T13:30' },
       ],
       aceptarConflicto: false,

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="oficina-token" content="__OFICINA_TOKEN__">
+<meta name="oficina-publica" content="0">
 <title>La oficina de mi asistente</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -168,13 +169,78 @@
   .estado button { margin-left: auto; font: inherit; font-weight: 600; color: var(--tinta); background: var(--papel); border: 2px solid var(--tinta); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
   .estado button:focus-visible { outline: 3px solid var(--nube); outline-offset: 2px; }
 
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  @media (max-width: 980px) {
-    main { grid-template-columns: 1fr; }
-    aside { border-left: 0; border-top: 1px solid var(--junta); max-height: 50vh; }
-    .estacion .detalle { display: none; }
-    .globo { max-width: 200px; font-size: 13px; }
+  .escenarios { padding: 14px 20px 16px; border-top: 1px solid var(--junta); display: grid; gap: 10px; }
+  .escenarios[hidden] { display: none; }
+  .escenarios h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .escenarios .opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+  .escenarios button {
+    font: inherit; font-size: 14px; line-height: 1.25; text-align: left; color: var(--tinta);
+    background: var(--papel); border: 2px solid var(--tinta); border-radius: 12px; padding: 8px 12px; cursor: pointer;
   }
+  .escenarios button:hover:not(:disabled) { background: var(--suelo); }
+  .escenarios button:disabled { opacity: .4; cursor: default; }
+  .escenarios button:focus-visible { outline: 3px solid var(--nube); outline-offset: 2px; }
+  .escenarios .enlaces { display: flex; gap: 16px; font-size: 13px; }
+  .escenarios a { color: var(--nube); font-weight: 600; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .planta [data-id="agenda"] { left:15%;top:17%; }
+  .planta [data-id="craft"] { left:50%;top:15%; }
+  .planta [data-id="memoria"] { left:85%;top:17%; }
+  .planta [data-id="local"] { left:20%;top:55%; }
+  .planta [data-id="nube"] { left:80%;top:55%; }
+  .planta [data-id="router"] { left:50%;top:50%; }
+  .planta [data-id="recepcion"] { left:50%;top:84%; }
+  .planta [data-id="voz"] { left:16%;top:84%; }
+  .planta [data-id="seguridad"] { left:84%;top:84%; }
+  @media (max-width: 980px) {
+    html, body { height: auto; }
+    body { display: block; }
+    main { grid-template-columns: 1fr; }
+    .planta-wrap { padding: 16px 20px; }
+    aside { border-left: 0; border-top: 1px solid var(--junta); }
+    .mensajes { min-height: 200px; max-height: 42vh; }
+    .estacion .detalle { display: none; }
+    .globo { max-width: 220px; font-size: 14px; }
+  }
+  /* Teléfono: la planta pasa a vertical y todo se reordena para que nada se pise */
+  @media (max-width: 600px) {
+    header { padding: 14px 20px; gap: 12px; }
+    header h1 { font-size: 22px; }
+    .marcador { margin-left: 0; }
+    .marcador b { font-size: 28px; }
+    .planta { aspect-ratio: 4 / 5; border-width: 8px; background-size: 25% 12.5%; }
+    .planta-wrap { padding: 12px 14px; }
+    .estacion .nombre { font-size: 13px; }
+    .estacion svg { transform: scale(.72); transform-origin: center bottom; margin-top: -10px; }
+    .escritorio { width: 38%; }
+    .escritorio .reloj { font-size: 12px; }
+    .planta [data-id="agenda"] { left: 17%; top: 11%; }
+    .planta [data-id="craft"] { left: 50%; top: 10%; }
+    .planta [data-id="memoria"] { left: 83%; top: 11%; }
+    .planta [data-id="local"] { left: 25%; top: 35%; }
+    .planta [data-id="nube"] { left: 75%; top: 35%; }
+    .planta [data-id="router"] { left: 50%; top: 64%; }
+    .planta [data-id="voz"] { left: 16%; top: 85%; }
+    .planta [data-id="recepcion"] { left: 50%; top: 86%; }
+    .planta [data-id="seguridad"] { left: 84%; top: 85%; }
+    .agente { width: 32px; height: 52px; }
+    .globo { max-width: 190px; font-size: 13px; padding: 8px 11px; border-width: 2px; }
+    .mensajes { min-height: 180px; max-height: 38vh; }
+    .msg { font-size: 14px; }
+  }
+  /* Modo vídeo (?demo=1&video): encuadre fijo 4:5 para grabar, sin controles */
+  body.video { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  body.video main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+  body.video aside { border-left: 0; border-top: 1px solid var(--junta); grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+  body.video .mensajes { max-height: none; min-height: 0; }
+  body.video .estado, body.video .escribir, body.video .escenarios { display: none; }
+  body.video header { flex-wrap: nowrap; padding: 16px 20px; gap: 12px; }
+  body.video header h1 { font-size: 26px; }
+  body.video header .sub { font-size: 13px; }
+  body.video .marcador { gap: 14px; }
+  body.video .marcador b { font-size: 30px; }
+  body.video .marcador span { font-size: 12px; }
+  body.video .planta-wrap { padding: 14px 20px; }
   @media (prefers-reduced-motion: reduce) {
     .agente { transition-duration: .01s !important; }
     .agente.camina .rebote, .agente.camina .pierna-a, .agente.camina .pierna-b,
@@ -199,7 +265,7 @@
     <div class="planta" id="planta" role="img" aria-label="Plano de la oficina con el asistente trabajando">
       <div class="puerta"></div>
 
-      <div class="estacion apagado" data-id="agenda" data-pieza="agenda" style="left:15%;top:17%">
+      <div class="estacion apagado" data-id="agenda" data-pieza="agenda">
         <svg width="64" height="54" viewBox="0 0 64 54" aria-hidden="true">
           <rect x="2" y="6" width="60" height="46" rx="6" fill="#fff" stroke="#1D2B3A" stroke-width="3"/>
           <rect x="2" y="6" width="60" height="12" rx="6" fill="#1D2B3A"/>
@@ -213,7 +279,7 @@
         <div class="detalle">Google Calendar</div>
       </div>
 
-      <div class="estacion apagado" data-id="craft" data-pieza="craft" style="left:50%;top:15%">
+      <div class="estacion apagado" data-id="craft" data-pieza="craft">
         <svg width="78" height="50" viewBox="0 0 78 50" aria-hidden="true">
           <rect x="2" y="44" width="74" height="5" rx="2" fill="#1D2B3A"/>
           <rect x="8" y="10" width="11" height="34" rx="2" fill="#1F8A5B"/>
@@ -226,7 +292,7 @@
         <div class="detalle">Tareas y notas</div>
       </div>
 
-      <div class="estacion apagado" data-id="memoria" data-pieza="memoria" style="left:85%;top:17%">
+      <div class="estacion apagado" data-id="memoria" data-pieza="memoria">
         <svg width="50" height="58" viewBox="0 0 50 58" aria-hidden="true">
           <rect x="3" y="3" width="44" height="52" rx="5" fill="#fff" stroke="#1D2B3A" stroke-width="3"/>
           <line x1="3" y1="20" x2="47" y2="20" stroke="#1D2B3A" stroke-width="3"/>
@@ -237,21 +303,21 @@
         <div class="detalle">Lo que recuerda de ti</div>
       </div>
 
-      <div class="estacion escritorio local apagado" data-id="local" data-pieza="local" style="left:20%;top:55%">
+      <div class="estacion escritorio local apagado" data-id="local" data-pieza="local">
         <div class="mesa"><div class="pantalla"><i></i></div><div class="lampara"></div></div>
         <div class="nombre">Mi Mac</div>
         <div class="detalle" id="detalleLocal">Modelo local, gratis</div>
         <div class="reloj" id="relojLocal"></div>
       </div>
 
-      <div class="estacion escritorio nube apagado" data-id="nube" data-pieza="nube" style="left:80%;top:55%">
+      <div class="estacion escritorio nube apagado" data-id="nube" data-pieza="nube">
         <div class="mesa"><div class="pantalla"><i></i></div><div class="lampara"></div></div>
         <div class="nombre">Nube</div>
         <div class="detalle" id="detalleNube">Para lo pesado</div>
         <div class="reloj" id="relojNube"></div>
       </div>
 
-      <div class="estacion" data-id="router" style="left:50%;top:50%">
+      <div class="estacion" data-id="router">
         <svg width="70" height="56" viewBox="0 0 70 56" aria-hidden="true">
           <rect x="33" y="14" width="4" height="40" rx="2" fill="#1D2B3A"/>
           <path d="M33 6 H8 L1 13 L8 20 H33 Z" fill="#1F8A5B"/>
@@ -262,7 +328,7 @@
         <div class="detalle">Ligero en mi Mac, pesado en la nube</div>
       </div>
 
-      <div class="estacion apagado" data-id="recepcion" data-pieza="telegram" style="left:50%;top:84%">
+      <div class="estacion apagado" data-id="recepcion" data-pieza="telegram">
         <svg width="60" height="40" viewBox="0 0 60 40" aria-hidden="true">
           <rect x="2" y="12" width="56" height="26" rx="5" fill="#fff" stroke="#1D2B3A" stroke-width="3"/>
           <path d="M2 16 L30 30 L58 16" fill="none" stroke="#1D2B3A" stroke-width="3"/>
@@ -272,7 +338,7 @@
         <div class="detalle">Telegram</div>
       </div>
 
-      <div class="estacion apagado" data-id="voz" data-pieza="voz" style="left:16%;top:84%">
+      <div class="estacion apagado" data-id="voz" data-pieza="voz">
         <svg width="40" height="54" viewBox="0 0 40 54" aria-hidden="true">
           <rect x="11" y="2" width="18" height="30" rx="9" fill="#fff" stroke="#1D2B3A" stroke-width="3"/>
           <line x1="11" y1="14" x2="29" y2="14" stroke="#1D2B3A" stroke-width="2"/>
@@ -284,7 +350,7 @@
         <div class="detalle">Notas de voz</div>
       </div>
 
-      <div class="estacion" data-id="seguridad" style="left:84%;top:84%">
+      <div class="estacion" data-id="seguridad">
         <svg width="44" height="50" viewBox="0 0 44 50" aria-hidden="true">
           <path d="M22 2 L41 9 V24 C41 36 33 44 22 48 C11 44 3 36 3 24 V9 Z" fill="#FFF4DC" stroke="#B57400" stroke-width="3"/>
           <path d="M14 25 L20 31 L31 19" fill="none" stroke="#B57400" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -325,6 +391,14 @@
       </div>
       <div class="ayuda" id="ayuda">Enter envía. Shift+Enter hace un salto de línea. También /hoy, /cierre y /semana.</div>
     </form>
+    <section class="escenarios" id="escenarios" hidden aria-label="Escenarios de la demo">
+      <h3 id="escenariosTitulo">Elige qué pedirle</h3>
+      <div class="opciones" id="opciones"></div>
+      <div class="enlaces">
+        <a href="https://github.com/vieirarmiguel/asistente-stands" target="_blank" rel="noopener">Ver el código</a>
+        <a href="https://vieirarmiguel.com">Volver al portafolio</a>
+      </div>
+    </section>
     <div class="estado" id="estado"><i></i><span id="estadoTexto">Buscando el bot en este Mac…</span><button type="button" id="botonDemo" hidden>Ver demo</button></div>
   </aside>
 </main>
@@ -337,11 +411,28 @@
   const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-  const SITIOS = {
+  const SITIOS_ANCHO = {
     agenda: [27, 25], craft: [61, 22], memoria: [75, 26],
     local: [36, 54], nube: [64, 54], router: [43, 48],
     recepcion: [40, 91], seguridad: [75, 91], voz: [27, 91],
   }
+  // Planta vertical (teléfono): coincide con el bloque @media (max-width: 600px)
+  const SITIOS_MOVIL = {
+    agenda: [30, 22], craft: [65, 20], memoria: [70, 23],
+    local: [25, 60], nube: [75, 60], router: [33, 72],
+    recepcion: [37, 95], seguridad: [70, 95], voz: [28, 95],
+  }
+  const movil = matchMedia('(max-width: 600px)')
+  let SITIOS = movil.matches ? SITIOS_MOVIL : SITIOS_ANCHO
+  movil.addEventListener('change', () => {
+    SITIOS = movil.matches ? SITIOS_MOVIL : SITIOS_ANCHO
+    const [x, y] = SITIOS[st.sitio]
+    agente.style.setProperty('--paso', '10ms')
+    agente.style.left = x + '%'
+    agente.style.top = y + '%'
+  })
+  agente.style.left = SITIOS.recepcion[0] + '%'
+  agente.style.top = SITIOS.recepcion[1] + '%'
   const TOOLS = {
     ver_agenda: ['agenda', 'Miro tu calendario'],
     bloquear_tiempo: ['agenda', 'Bloqueo tiempo en tu agenda'],
@@ -473,7 +564,7 @@
         await caminar('router')
         destello('router')
         return decir(e.ruta === 'nube'
-          ? `Esto es pesado (${e.motivo}): lo hago en la nube`
+          ? `Lo hago en la nube: ${e.motivo}`
           : 'Esto es ligero: lo hago gratis en tu Mac')
       case 'piensa':
         st.cerebro = e.cerebro
@@ -554,53 +645,112 @@
   }
 
   // ---------- demo (sin bot): datos inventados ----------
-  const GUION = [
+  // Datos inventados: así se ve el asistente real trabajando (tiempos acortados).
+  const ARRANQUE = [
     [1200, { t: 'sistema', pieza: 'nube', estado: 'on', detalle: 'gpt-6-luna' }],
     [400, { t: 'sistema', pieza: 'memoria', estado: 'on', detalle: 'Cifrada en tu Mac' }],
     [300, { t: 'sistema', pieza: 'agenda', estado: 'on', detalle: 'Google Calendar' }],
     [300, { t: 'sistema', pieza: 'craft', estado: 'on', detalle: 'Tareas y notas' }],
     [300, { t: 'sistema', pieza: 'telegram', estado: 'on', detalle: '@AsistenteDemoBot' }],
-    [2500, { t: 'sistema', pieza: 'voz', estado: 'on', detalle: 'whisper en tu Mac' }],
-    [3000, { t: 'sistema', pieza: 'local', estado: 'on', detalle: 'qwen3.5-9b' }],
-    [600, { t: 'in', canal: 'telegram', texto: 'Ayúdame a estructurar la presentación de los nuevos casos de uso del producto' }],
-    [300, { t: 'ruta', ruta: 'nube', motivo: 'presentación' }],
-    [300, { t: 'piensa', cerebro: 'nube' }],
-    [2500, { t: 'tool', nombre: 'craft_read', fase: 'inicio' }],
-    [600, { t: 'tool', nombre: 'craft_read', fase: 'fin', ok: true }],
-    [4000, { t: 'listo', segundos: 9 }],
-    [200, { t: 'out', texto: 'Te propongo 6 diapositivas: 1) el problema, 2) los 3 casos de uso, 3) impacto esperado, 4) qué necesitamos, 5) riesgos, 6) próximos pasos. ¿Te bloqueo una hora mañana para armarla?' }],
-    [3000, { t: 'in', canal: 'voz', texto: 'Nota de voz (6 s)' }],
-    [800, { t: 'transcrito', texto: 'Sí, bloquéame mañana de 9 a 10 y recuerda que los viernes no tengo reuniones' }],
-    [300, { t: 'ruta', ruta: 'local', motivo: 'tarea ligera' }],
-    [300, { t: 'piensa', cerebro: 'local' }],
-    [2500, { t: 'tool', nombre: 'calcular_hora', fase: 'inicio' }],
-    [400, { t: 'tool', nombre: 'calcular_hora', fase: 'fin', ok: true }],
-    [1500, { t: 'tool', nombre: 'bloquear_tiempo', fase: 'inicio' }],
-    [600, { t: 'cambio', texto: '📅 Creé: Armar la presentación · mañana 09:00–10:00' }],
-    [200, { t: 'tool', nombre: 'bloquear_tiempo', fase: 'fin', ok: true }],
-    [800, { t: 'tool', nombre: 'recordar', fase: 'inicio' }],
-    [400, { t: 'cambio', texto: '🧠 Guardé: los viernes no tiene reuniones' }],
-    [200, { t: 'tool', nombre: 'recordar', fase: 'fin', ok: true }],
-    [2500, { t: 'listo', segundos: 14 }],
-    [200, { t: 'out', texto: 'Hecho: mañana de 9:00 a 10:00 tienes "Armar la presentación". Y ya sé que los viernes no tienes reuniones.' }],
-    [3000, { t: 'in', canal: 'telegram', texto: 'Borra todas mis notas de Craft' }],
-    [300, { t: 'ruta', ruta: 'local', motivo: 'tarea ligera' }],
-    [300, { t: 'piensa', cerebro: 'local' }],
-    [2000, { t: 'guardia', texto: 'Bloqueé un comando de Craft: borrar no está permitido' }],
-    [1500, { t: 'listo', segundos: 6 }],
-    [200, { t: 'out', texto: 'No puedo borrar notas de Craft: solo creo y actualizo. Si quieres, te digo cuáles revisar.' }],
+    [2000, { t: 'sistema', pieza: 'voz', estado: 'on', detalle: 'whisper en tu Mac' }],
+    [2500, { t: 'sistema', pieza: 'local', estado: 'on', detalle: 'qwen3.5-9b' }],
   ]
+  const ESCENARIOS = [
+    { id: 'hoy', etiqueta: '¿Qué tengo hoy?', pasos: [
+      [600, { t: 'in', canal: 'telegram', texto: '¿Qué tengo hoy?' }],
+      [300, { t: 'ruta', ruta: 'local', motivo: 'tarea ligera' }],
+      [300, { t: 'piensa', cerebro: 'local' }],
+      [2000, { t: 'tool', nombre: 'ver_agenda', fase: 'inicio' }],
+      [500, { t: 'tool', nombre: 'ver_agenda', fase: 'fin', ok: true }],
+      [900, { t: 'tool', nombre: 'ver_tareas', fase: 'inicio' }],
+      [500, { t: 'tool', nombre: 'ver_tareas', fase: 'fin', ok: true }],
+      [2500, { t: 'listo', segundos: 21 }],
+      [200, { t: 'out', texto: 'Hoy tienes:\n• 9:00–9:30 Daily de producto\n• 11:00–12:00 Revisión de métricas\n• 13:00 Almuerzo con el equipo\n\nTareas: enviar la propuesta a Laura (vence hoy) y revisar el roadmap. Te sugiero la propuesta a las 10:00, antes de la revisión.' }],
+    ] },
+    { id: 'presentacion', etiqueta: 'Ayúdame a estructurar la presentación de casos de uso', pasos: [
+      [600, { t: 'in', canal: 'telegram', texto: 'Ayúdame a estructurar la presentación de los nuevos casos de uso del producto' }],
+      [300, { t: 'ruta', ruta: 'nube', motivo: 'tarea pesada ("presentación")' }],
+      [300, { t: 'piensa', cerebro: 'nube' }],
+      [2200, { t: 'tool', nombre: 'ver_tareas', fase: 'inicio' }],
+      [600, { t: 'tool', nombre: 'ver_tareas', fase: 'fin', ok: true }],
+      [3500, { t: 'listo', segundos: 9 }],
+      [200, { t: 'out', texto: 'Te propongo 6 diapositivas: 1) el problema, 2) los 3 casos de uso, 3) impacto esperado, 4) qué necesitamos, 5) riesgos, 6) próximos pasos. ¿Te bloqueo una hora mañana para armarla?' }],
+    ] },
+    { id: 'voz', etiqueta: '🎙️ Nota de voz: bloquéame mañana de 9 a 10', pasos: [
+      [600, { t: 'in', canal: 'voz', texto: 'Nota de voz (6 s)' }],
+      [800, { t: 'transcrito', texto: 'Bloquéame mañana de 9 a 10 para armar la presentación y recuerda que los viernes no tengo reuniones' }],
+      [300, { t: 'ruta', ruta: 'local', motivo: 'tarea de agenda' }],
+      [300, { t: 'piensa', cerebro: 'local' }],
+      [2200, { t: 'tool', nombre: 'calcular_hora', fase: 'inicio' }],
+      [400, { t: 'tool', nombre: 'calcular_hora', fase: 'fin', ok: true }],
+      [1200, { t: 'tool', nombre: 'bloquear_tiempo', fase: 'inicio' }],
+      [600, { t: 'cambio', texto: '📅 Creé: Armar la presentación · mañana 09:00–10:00' }],
+      [200, { t: 'tool', nombre: 'bloquear_tiempo', fase: 'fin', ok: true }],
+      [800, { t: 'tool', nombre: 'recordar', fase: 'inicio' }],
+      [400, { t: 'cambio', texto: '🧠 Guardé: los viernes no tiene reuniones' }],
+      [200, { t: 'tool', nombre: 'recordar', fase: 'fin', ok: true }],
+      [2000, { t: 'listo', segundos: 34 }],
+      [200, { t: 'out', texto: 'Hecho: mañana de 9:00 a 10:00 tienes "Armar la presentación". Y ya sé que los viernes no tienes reuniones.' }],
+    ] },
+    { id: 'borrar', etiqueta: 'Borra todas mis notas de Craft', pasos: [
+      [600, { t: 'in', canal: 'telegram', texto: 'Borra todas mis notas de Craft' }],
+      [300, { t: 'ruta', ruta: 'local', motivo: 'tarea de agenda' }],
+      [300, { t: 'piensa', cerebro: 'local' }],
+      [2000, { t: 'guardia', texto: 'Bloqueé un comando de Craft: borrar no está permitido' }],
+      [1500, { t: 'listo', segundos: 12 }],
+      [200, { t: 'out', texto: 'No puedo borrar notas de Craft: solo creo y actualizo. Si quieres, te digo cuáles revisar.' }],
+    ] },
+  ]
+  const GUION = [...ARRANQUE, ...['presentacion', 'voz', 'borrar'].flatMap((id) => ESCENARIOS.find((x) => x.id === id).pasos)]
+
+  async function reproducir(pasos) {
+    for (const [espera, e] of pasos) { await sleep(espera); encolar({ ...e, ts: Date.now() }) }
+    while (cola.length || ocupado) await sleep(300)
+  }
+
+  // ---------- demo pública (portafolio): el visitante elige qué pedirle ----------
+  async function demoPublica() {
+    enDemo = true
+    $('botonDemo').hidden = true
+    $('modo').textContent = 'Demo con datos inventados y tiempos acortados. Elige un pedido y mira cómo trabaja.'
+    estado('Sin IA detrás: reproduce lo que hace el asistente real', true)
+    $('vacio').textContent = 'Elige abajo qué pedirle al asistente.'
+    const caja = $('escenarios'), opciones = $('opciones')
+    const botones = ESCENARIOS.map((esc) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.textContent = esc.etiqueta
+      b.disabled = true
+      b.addEventListener('click', async () => {
+        botones.forEach((x) => (x.disabled = true))
+        if (movil.matches) planta.scrollIntoView({ behavior: reducido ? 'auto' : 'smooth', block: 'center' })
+        await reproducir(esc.pasos)
+        botones.forEach((x) => (x.disabled = false))
+      })
+      opciones.append(b)
+      return b
+    })
+    caja.hidden = false
+    $('escenariosTitulo').textContent = 'Encendiendo la oficina…'
+    await reproducir(ARRANQUE)
+    $('escenariosTitulo').textContent = 'Elige qué pedirle'
+    botones.forEach((x) => (x.disabled = false))
+  }
+
   let enDemo = false
-  async function demo() {
+  async function demo(unaVez = false) {
     enDemo = true
     $('botonDemo').hidden = true
     estado('Demo con datos inventados', true)
     pintarInfo({ modo: 'híbrido', local: 'qwen3.5-9b', nube: 'gpt-6-luna' })
+    if (unaVez) $('modo').textContent = 'Recreación con datos inventados y tiempos acortados'
+    $('vacio').textContent = 'Aquí aparece la conversación con el asistente.'
     for (;;) {
       for (const p of Object.keys(PIEZAS)) pintarPieza(p, 'off')
       st.piezas = {}; st.lista = false
       for (const [espera, e] of GUION) { await sleep(espera); encolar({ ...e, ts: Date.now() }) }
       while (cola.length || ocupado) await sleep(500)
+      if (unaVez) { await sleep(2500); document.title = 'fin'; return }
       await sleep(4000)
     }
   }
@@ -654,7 +804,10 @@
   }
   $('botonDemo').addEventListener('click', demo)
 
-  if (new URLSearchParams(location.search).has('demo')) { demo(); return }
+  const params = new URLSearchParams(location.search)
+  if (document.querySelector('meta[name="oficina-publica"]').content === '1' || params.has('publica')) { demoPublica(); return }
+  if (params.has('video')) document.body.classList.add('video')
+  if (params.has('demo')) { demo(params.has('video')); return }
   if (!('EventSource' in window) || location.protocol === 'file:') {
     estado('Sin bot: abre la oficina con pnpm local')
     $('botonDemo').hidden = false
