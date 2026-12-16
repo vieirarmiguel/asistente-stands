@@ -16,6 +16,8 @@ export interface CalendarToolsContext {
   now?: () => Date
   /** Calendarios de ocio (LEISURE_CALENDARS): sus eventos se marcan con ocio: true. */
   leisure?: string
+  /** Se llama con cada cambio real en la agenda: el asistente se lo muestra al usuario (📅). */
+  onChange?: (cambio: string) => void
 }
 
 const MAX_DIAS_CONSULTA = 31
@@ -159,6 +161,8 @@ export function createCalendarTools(ctx: CalendarToolsContext) {
         recurrencia,
         descripcion: 'Creado por tu asistente.',
       })
+      const hora = `${inicio.slice(0, 10)} ${inicio.slice(11)}–${fin.slice(11)}`
+      ctx.onChange?.(`📅 Creé: ${titulo} · ${hora}${repetir ? ` · se repite (${repetir.frecuencia})` : ''}`)
       return { creado: true, id, titulo, inicio, fin, repetir: recurrencia?.[0] ?? null, conflictosAceptados: conflictos.length }
     },
   })
@@ -169,6 +173,7 @@ export function createCalendarTools(ctx: CalendarToolsContext) {
     inputSchema: z.object({ id: z.string().min(1) }),
     callback: async ({ id }) => {
       await ctx.api.deleteEvent(await ctx.assistantCalendarId(), id)
+      ctx.onChange?.(`🗑️ Quité un bloque del calendario Asistente (${id.slice(0, 8)})`)
       return { eliminado: true, id }
     },
   })
