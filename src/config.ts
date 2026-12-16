@@ -18,6 +18,8 @@ const schema = z.object({
   LOCAL_TIMEOUT_MS: z.coerce.number().int().min(5_000).default(90_000),
   /** En híbrido: tras un fallo del local, cuánto tiempo ir directo a la nube antes de reintentar. */
   LOCAL_COOLDOWN_MS: z.coerce.number().int().min(0).default(5 * 60_000),
+  /** En híbrido: si tu Mac tarda más que esto en un mensaje (y no cambió nada), se termina en la nube. 0 = nunca. */
+  LOCAL_BUDGET_MS: z.coerce.number().int().min(0).default(2 * 60_000),
 
   /** En híbrido, las tareas pesadas (presentación, investigación, análisis…) van a la nube. 'local' lo apaga. */
   HYBRID_HEAVY: z.enum(['nube', 'local']).default('nube'),

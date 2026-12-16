@@ -11,14 +11,23 @@ import { addDays, instantToLocal, localToInstant, todayLocal } from '../lib/time
 import { inMemory, inMemoryConversation, MemoryStore, type ConversationBackend, type Recuerdo } from '../memory/store'
 
 import { Brief, briefJsonAsk, cleanSuggestions, extractJson, renderBrief } from './brief'
+import { compactHistory, type StoredMessage } from './compact'
 import { addGuardrails } from './guardrails'
 import { briefAsk, briefWithDataAsk, eveningAsk, systemPrompt, weeklyAsk } from './prompts'
 import { createCalendarTools, type CalendarToolsContext } from './tools/calendar'
 import { createMemoryTools } from './tools/memory'
+import { createTasksTool } from './tools/tasks'
 import { createTimeTool, nowLabel, weekdayOf } from './tools/time'
 import { formatAgenda, isLeisure } from './agenda'
 import { claimsAction, HONESTY_WARNING } from './honesty'
 import { routeRequest } from './router'
+
+/** La invocación pasó su tiempo máximo y se canceló. */
+export class Colgado extends Error {
+  constructor(readonly limiteMs: number) {
+    super(`no terminé en ${Math.max(1, Math.round(limiteMs / 60_000))} min y cancelé el pedido. Inténtalo de nuevo (o revisa /modo)`)
+  }
+}
 
 export interface AssistantDeps {
   config: Config
@@ -60,6 +69,8 @@ export class Assistant {
   private readonly history: ConversationBackend
   /** Cambios reales en la agenda durante el mensaje en curso: el código los muestra (📅), no el modelo. */
   private cambiosAgenda: string[] = []
+  /** Escrituras (agenda, Craft, memoria) del mensaje en curso: si hubo, no es seguro reintentar en la nube. */
+  private escrituras = 0
 
   constructor(private readonly deps: AssistantDeps) {
     this.memory = deps.memory ?? new MemoryStore(inMemory(), deps.now)
@@ -80,7 +91,8 @@ export class Assistant {
           }).all
         : []),
     ]
-    const extra = deps.extraTools ?? []
+    // Tareas en una llamada (texto compacto): mucho más rápido que explorar Craft a mano
+    const extra = [...(deps.readTasks ? [createTasksTool(deps.readTasks)] : []), ...(deps.extraTools ?? [])]
     this.tools = [...calendarTools, ...extra, ...(deps.craft ? [deps.craft] : [])]
 
     const craftNames = deps.craft ? deps.config.CRAFT_TOOLS_ALLOWED.split(',').map((t) => t.trim()).filter(Boolean) : []
@@ -107,13 +119,17 @@ export class Assistant {
     const agent = new Agent({
       model: this.deps.model,
       systemPrompt: this.prompt(),
-      messages: this.history.load().map((m) => Message.fromJSON(m)),
+      messages: compactHistory(this.history.load() as unknown as StoredMessage[]).map((m) => Message.fromJSON(m as never)),
       tools: this.tools,
       printer: false,
       sandbox: false, // sin shell ni ficheros: el agente solo tiene las tools que le damos
       conversationManager: new SlidingWindowConversationManager({ windowSize: 40 }),
     })
-    addGuardrails(agent, { allowedTools: this.allowedTools, untrustedTools: this.untrustedTools })
+    addGuardrails(agent, {
+      allowedTools: this.allowedTools,
+      untrustedTools: this.untrustedTools,
+      onWrite: () => void this.escrituras++,
+    })
     return agent
   }
 
@@ -131,11 +147,16 @@ export class Assistant {
   }
 
   /** Ejecuta una invocación, guarda la conversación y añade (por código) los cambios de memoria. */
-  private async run<T>(job: (agent: Agent) => Promise<T>, cerebro: Cerebro = this.deps.brain ?? 'local'): Promise<{ value: T; memoria: string }> {
+  private async run<T>(
+    job: (agent: Agent) => Promise<T>,
+    cerebro: Cerebro = this.deps.brain ?? 'local',
+    limiteMs?: number,
+  ): Promise<{ value: T; memoria: string }> {
     this.memory.cambios = []
     this.cambiosAgenda = []
+    this.escrituras = 0
     const agent = this.conversation()
-    const limite = this.deps.config.INVOCATION_TIMEOUT_MS
+    const limite = limiteMs ?? this.deps.config.INVOCATION_TIMEOUT_MS
     const inicio = Date.now()
     let colgado = false
     let timer: NodeJS.Timeout | undefined
@@ -149,7 +170,7 @@ export class Assistant {
           timer = setTimeout(() => {
             colgado = true
             agent.cancel()
-            reject(new Error(`no terminé en ${Math.round(limite / 60_000)} min y cancelé el pedido. Inténtalo de nuevo (o revisa /modo)`))
+            reject(new Colgado(limite))
           }, limite)
         }),
       ])
@@ -168,7 +189,10 @@ export class Assistant {
         // (con la conversación guardada hasta el último mensaje bueno).
         this.chatAgent = undefined
       } else {
-        this.history.save(agent.messages.map((m) => m.toJSON()))
+        // Se guarda solo lo conversado (sin resultados de herramientas) y el próximo mensaje parte de ahí:
+        // así el modelo local no relee kilos de JSON en cada mensaje.
+        this.history.save(compactHistory(agent.messages.map((m) => m.toJSON()) as unknown as StoredMessage[]) as never)
+        this.chatAgent = undefined
       }
     }
   }
@@ -203,7 +227,41 @@ export class Assistant {
           },
           enNube ? 'nube' : undefined,
         )
-      const { value, memoria } = await (enNube ? this.deps.useCloud!(ejecutar) : ejecutar())
+      let rescate = ''
+      let resultado: Awaited<ReturnType<typeof ejecutar>>
+      const presupuesto = this.deps.config.LOCAL_BUDGET_MS
+      if (enNube) {
+        resultado = await this.deps.useCloud!(ejecutar)
+      } else if (this.deps.useCloud && presupuesto > 0) {
+        // Híbrido: tu Mac tiene un tiempo máximo. Si se pasa y no cambió nada, se termina en la nube.
+        try {
+          resultado = await this.run(
+            async (a) => {
+              const r = await a.invoke(this.stamp(decision.texto))
+              return { text: r.toString().trim(), tools: (r.invocationState.toolsUsadas as string[] | undefined) ?? [] }
+            },
+            undefined,
+            presupuesto,
+          )
+        } catch (err) {
+          const sinCambios = this.escrituras === 0 && this.cambiosAgenda.length === 0 && this.memory.cambios.length === 0
+          if (!(err instanceof Colgado) || !sinCambios) throw err
+          const minutos = Math.round(presupuesto / 60_000)
+          office.publish({ t: 'cerebro', cerebro: 'nube', motivo: `tu Mac tardaba más de ${minutos} min` })
+          log.warn('agente', 'local demasiado lento: reintento en la nube')
+          rescate = `☁️ Tu Mac tardaba más de ${minutos} min, así que lo terminé en la nube.`
+          resultado = await this.deps.useCloud(() => this.run(
+            async (a) => {
+              const r = await a.invoke(this.stamp(decision.texto))
+              return { text: r.toString().trim(), tools: (r.invocationState.toolsUsadas as string[] | undefined) ?? [] }
+            },
+            'nube',
+          ))
+        }
+      } else {
+        resultado = await ejecutar()
+      }
+      const { value, memoria } = resultado
 
       // ¿Afirma un cambio que no ocurrió? Cambios reales = agenda (📅/🗑️), memoria (🧠) o escritura en Craft.
       const huboCambios = this.cambiosAgenda.length > 0 || this.memory.cambios.length > 0 || value.tools.includes('craft_write')
@@ -211,6 +269,7 @@ export class Assistant {
       if (mintio) office.publish({ t: 'guardia', texto: 'Dijo que hizo un cambio que no ocurrió: te aviso' })
       const avisos = [
         enNube ? `☁️ Usé la nube: ${decision.motivo}. (Escribe /local delante para hacerlo en tu Mac.)` : '',
+        rescate,
         mintio ? HONESTY_WARNING : '',
       ].filter(Boolean)
       return Assistant.withMemory([value.text, ...avisos].join('\n\n'), memoria)
