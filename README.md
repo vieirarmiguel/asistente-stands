@@ -86,6 +86,12 @@ Si el modelo local no empieza a responder en `LOCAL_TIMEOUT_MS` (90 s), usa la n
 `LOCAL_COOLDOWN_MS` (5 min) va directo a la nube para no esperar en cada mensaje. `/modo` (o `pnpm cli modo`)
 muestra el modo y si LM Studio y whisper responden.
 
+Para que el modelo local no se atasque:
+
+- **Historial ligero**: entre mensajes solo se recuerda lo conversado (últimos 16 mensajes), no los resultados de herramientas. Si hace falta un dato otra vez, el agente lo vuelve a consultar.
+- **Resultados recortados** a 8000 caracteres y **máximo 12 consultas** por mensaje (corta bucles).
+- **Presupuesto de tu Mac** (`LOCAL_BUDGET_MS`, 2 min): en híbrido, si tu Mac se pasa y todavía no cambió nada, se cancela y lo termina la nube (☁️ te avisa). Si ya había cambiado algo, no reintenta, para no duplicar cambios.
+
 Telegram, Google Calendar y Craft son servicios en la nube en cualquier modo: "local" se refiere a la IA.
 
 **Ruteo por tarea en híbrido** (`HYBRID_HEAVY`, por defecto `nube`): lo pesado (presentación, investigación, análisis,
