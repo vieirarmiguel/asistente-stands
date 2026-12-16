@@ -9,6 +9,8 @@ import { toPlainText } from '../lib/plain-text'
 import { handleVoice, type Transcriber } from './voice'
 
 export const TELEGRAM_LIMIT = 4000
+/** Si una respuesta tarda más que esto, se avisa al usuario de que sigue trabajando. */
+export const SLOW_NOTICE_MS = 25_000
 
 export const isAllowedChat = (chatId: number | undefined, allowed: number | undefined) =>
   allowed !== undefined && chatId === allowed
@@ -67,13 +69,20 @@ export function createTelegramBot(opts: {
   })
 
   const reply = async (ctx: Context, job: () => Promise<string>) => {
-    await ctx.replyWithChatAction('typing').catch(() => {})
+    // Telegram muestra "escribiendo…" solo 5 s: lo renovamos mientras trabaja, y si tarda avisamos.
+    const typing = () => ctx.replyWithChatAction('typing').catch(() => {})
+    void typing()
+    const keepTyping = setInterval(typing, 4_000)
+    const slowNotice = setTimeout(() => void ctx.reply('⏳ Sigo en ello, el modelo local está pensando…').catch(() => {}), SLOW_NOTICE_MS)
     try {
       const text = await queue(job)
       for (const part of splitMessage(toPlainText(text) || '(sin respuesta)')) await ctx.reply(part)
     } catch (err) {
       log.error('telegram', 'fallo del asistente', { error: (err as Error).message })
       await ctx.reply(`No pude completar eso: ${(err as Error).message}`)
+    } finally {
+      clearInterval(keepTyping)
+      clearTimeout(slowNotice)
     }
   }
 
