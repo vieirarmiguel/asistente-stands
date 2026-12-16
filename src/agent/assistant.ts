@@ -16,6 +16,7 @@ import { addGuardrails } from './guardrails'
 import { briefAsk, briefWithDataAsk, eveningAsk, systemPrompt, weeklyAsk } from './prompts'
 import { createCalendarTools, type CalendarToolsContext } from './tools/calendar'
 import { createMemoryTools } from './tools/memory'
+import { createTasksTool } from './tools/tasks'
 import { createTimeTool, nowLabel, weekdayOf } from './tools/time'
 import { formatAgenda, isLeisure } from './agenda'
 import { claimsAction, HONESTY_WARNING } from './honesty'
@@ -90,7 +91,8 @@ export class Assistant {
           }).all
         : []),
     ]
-    const extra = deps.extraTools ?? []
+    // Tareas en una llamada (texto compacto): mucho más rápido que explorar Craft a mano
+    const extra = [...(deps.readTasks ? [createTasksTool(deps.readTasks)] : []), ...(deps.extraTools ?? [])]
     this.tools = [...calendarTools, ...extra, ...(deps.craft ? [deps.craft] : [])]
 
     const craftNames = deps.craft ? deps.config.CRAFT_TOOLS_ALLOWED.split(',').map((t) => t.trim()).filter(Boolean) : []

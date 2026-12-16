@@ -10,7 +10,8 @@ export function loadProfile(customPath?: string): string {
   return '(Sin perfil: pide al usuario que cree perfil.md)'
 }
 
-const CRAFT_RULES = `- Tareas y notas: están en Craft. Léelas antes de priorizar (craft_read: "tasks list --scope active", "tasks list --scope upcoming", "search").
+const CRAFT_RULES = `- Tareas: usa ver_tareas (UNA llamada: activas y próximas). Léelas antes de priorizar.
+- Notas y documentos: craft_read solo para buscar algo concreto ("search"). No explores Craft a ciegas.
 - Puedes ESCRIBIR en Craft con craft_write, solo para:
   - crear tareas: tasks add --markdown "texto" [--schedule YYYY-MM-DD] [--deadline YYYY-MM-DD]
   - marcarlas hechas o cambiar fechas: tasks update --task <id> ...

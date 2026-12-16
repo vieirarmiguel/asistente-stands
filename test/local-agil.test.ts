@@ -147,3 +147,48 @@ describe('presupuesto de tu Mac en híbrido', () => {
     expect(a.listMemory()).toHaveLength(1) // el cambio ocurrió una sola vez
   })
 })
+
+describe('tareas en una sola llamada', () => {
+  it('ver_tareas lee Craft una vez y le da texto compacto al modelo', async () => {
+    let lecturas = 0
+    const model = new ScriptedModel([{ tools: [{ name: 'ver_tareas', input: {} }] }, { text: 'Tienes 2 tareas.' }])
+    const a = new Assistant({
+      config: loadConfig({ MODEL_PROVIDER: 'fake' } as NodeJS.ProcessEnv),
+      model,
+      profile: '-',
+      calendar: null,
+      craft: null,
+      readTasks: async () => {
+        lecturas++
+        return 'Activas:\n- Enviar propuesta (vence hoy)\n- Revisar métricas'
+      },
+    })
+    expect(await a.chat('revisa mis tareas de craft')).toContain('Tienes 2 tareas.')
+    expect(lecturas).toBe(1)
+    expect(model.calls[0]!.toolNames).toContain('ver_tareas')
+    expect(JSON.stringify(model.calls[1]!.messages)).toContain('Enviar propuesta')
+  })
+
+  it('el texto de Craft llega sin JSON escapado', async () => {
+    const { textoMcp } = await import('../src/bootstrap')
+    expect(textoMcp({ content: [{ type: 'text', text: '- Tarea "uno"\n\n\n\n- Tarea dos' }] })).toBe('- Tarea "uno"\n\n- Tarea dos')
+  })
+
+  it('pasado el tope de lectura por mensaje, le pide responder con lo que tiene', async () => {
+    const enorme = 'x'.repeat(7_900)
+    const model = new ScriptedModel([
+      { tools: [1, 2, 3, 4].map(() => ({ name: 'ver_tareas', input: {} })) },
+      { text: 'Resumen.' },
+    ])
+    const a = new Assistant({
+      config: loadConfig({ MODEL_PROVIDER: 'fake' } as NodeJS.ProcessEnv),
+      model,
+      profile: '-',
+      calendar: null,
+      craft: null,
+      readTasks: async () => enorme,
+    })
+    await a.chat('tareas')
+    expect(JSON.stringify(model.calls[1]!.messages)).toContain('Ya leíste mucho en este mensaje')
+  })
+})

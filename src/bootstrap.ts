@@ -13,14 +13,24 @@ import { log } from './lib/log'
 import { encryptedConversation, encryptedMemory, MemoryStore } from './memory/store'
 
 /** Lee tareas activas y próximas de Craft llamando a craft_read directamente (sin el modelo). */
+/** Texto plano de un resultado MCP (sin el JSON escapado, que gasta muchos más tokens). */
+export function textoMcp(result: unknown): string {
+  const content = (result as { content?: Array<{ type?: string; text?: string }> })?.content
+  if (Array.isArray(content)) {
+    const texto = content.map((c) => (typeof c.text === 'string' ? c.text : JSON.stringify(c))).join('\n')
+    return texto.replace(/\n{3,}/g, '\n\n').trim()
+  }
+  return JSON.stringify(result)
+}
+
 function craftTasksReader(craft: McpClient) {
   return async () => {
     const tool = (await craft.listTools()).find((t) => t.name === 'craft_read')
     if (!tool) return '(Craft no expone craft_read)'
     const partes = await Promise.all(
-      ['tasks list --scope active', 'tasks list --scope upcoming'].map(async (command) => JSON.stringify(await craft.callTool(tool, { command }))),
+      ['tasks list --scope active', 'tasks list --scope upcoming'].map(async (command) => textoMcp(await craft.callTool(tool, { command }))),
     )
-    return partes.join('\n')
+    return `Activas:\n${partes[0]}\n\nPróximas:\n${partes[1]}`
   }
 }
 
