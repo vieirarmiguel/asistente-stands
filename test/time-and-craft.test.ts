@@ -43,7 +43,7 @@ describe('cada mensaje lleva la hora actual', () => {
     const asistente = await api.createCalendar('Asistente')
     const model = new ScriptedModel([
       { tools: [{ name: 'calcular_hora', input: { sumarMinutos: 10 } }] },
-      { tools: [{ name: 'bloquear_tiempo', input: { titulo: 'Llamar a Carlos', inicio: '2026-12-15T10:21', fin: '2026-12-15T10:36' } }] },
+      { tools: [{ name: 'bloquear_tiempo', input: { bloques: [{ titulo: 'Llamar a Carlos', inicio: '2026-12-15T10:21', fin: '2026-12-15T10:36' }] } }] },
       { text: 'Listo: Llamar a Carlos a las 10:21.' },
     ])
     const assistant = new Assistant({

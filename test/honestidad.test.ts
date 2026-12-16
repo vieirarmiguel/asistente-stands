@@ -48,7 +48,7 @@ describe('aviso de honestidad', () => {
 
   it('no avisa si el cambio sí ocurrió', async () => {
     const { assistant } = await setup([
-      { tools: [{ name: 'bloquear_tiempo', input: { titulo: 'Post', inicio: '2026-12-16T10:00', fin: '2026-12-16T11:00' } }] },
+      { tools: [{ name: 'bloquear_tiempo', input: { bloques: [{ titulo: 'Post', inicio: '2026-12-16T10:00', fin: '2026-12-16T11:00' }] } }] },
       { text: 'Listo, creé el bloque del post.' },
     ])
     const r = await assistant.chat('bloquea 10 a 11 el post')

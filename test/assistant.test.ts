@@ -72,7 +72,7 @@ describe('Assistant', () => {
   it('después del brief, "crea los bloques" funciona porque comparten conversación', async () => {
     const { api, model, assistant, asistente } = await setup([
       { tools: [{ name: STRUCTURED_OUTPUT_TOOL, input: brief }] },
-      { tools: [{ name: 'bloquear_tiempo', input: { titulo: 'Portafolio', inicio: '2026-12-15T14:00', fin: '2026-12-15T15:30' } }] },
+      { tools: [{ name: 'bloquear_tiempo', input: { bloques: [{ titulo: 'Portafolio', inicio: '2026-12-15T14:00', fin: '2026-12-15T15:30' }] } }] },
       { text: 'Bloque creado: Portafolio de 14:00 a 15:30.' },
     ])
 
@@ -90,7 +90,7 @@ describe('Assistant', () => {
         tools: [
           {
             name: 'bloquear_tiempo',
-            input: { titulo: 'Gimnasio', inicio: '2026-12-16T07:00', fin: '2026-12-16T08:00', repetir: { frecuencia: 'diaria' } },
+            input: { bloques: [{ titulo: 'Gimnasio', inicio: '2026-12-16T07:00', fin: '2026-12-16T08:00', repetir: { frecuencia: 'diaria' } }] },
           },
         ],
       },

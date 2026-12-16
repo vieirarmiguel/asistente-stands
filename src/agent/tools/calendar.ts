@@ -107,63 +107,80 @@ export function createCalendarTools(ctx: CalendarToolsContext) {
     },
   })
 
+  const bloqueSchema = z.object({
+    titulo: z.string().min(1).max(120),
+    inicio: z.string().regex(LOCAL_DATETIME).describe('Hora local YYYY-MM-DDTHH:mm'),
+    fin: z.string().regex(LOCAL_DATETIME).describe('Hora local YYYY-MM-DDTHH:mm'),
+    repetir: repetirSchema.optional(),
+  })
+  type Bloque = z.infer<typeof bloqueSchema>
+  type Conflicto = Pick<Evento, 'titulo'> & { calendario: string; inicio: string; fin: string }
+
+  /** Crea UN bloque. Nunca lanza: devuelve el resultado o el motivo, para que el resto del lote siga. */
+  async function crearBloque({ titulo, inicio, fin, repetir }: Bloque, aceptarConflicto: boolean) {
+    if (fin <= inicio) return { titulo, creado: false, error: '"fin" debe ser posterior a "inicio"' }
+    if (fin.slice(0, 10) !== inicio.slice(0, 10)) return { titulo, creado: false, error: 'Un bloque no puede cruzar medianoche' }
+    const ahora = ctx.now?.() ?? new Date()
+    if (localToInstant(fin, ctx.timeZone) <= ahora) {
+      return { titulo, creado: false, error: `Ese horario ya pasó (ahora son las ${local(ahora)}). Usa calcular_hora para horas relativas.` }
+    }
+    let recurrencia: string[] | undefined
+    try {
+      recurrencia = repetir ? [buildRRule(repetir)] : undefined
+    } catch (err) {
+      return { titulo, creado: false, error: (err as Error).message }
+    }
+
+    const horaInicio = inicio.slice(11)
+    const horaFin = fin.slice(11)
+    const fechas = ocurrencias(inicio.slice(0, 10), repetir)
+    const ventanaFin = localToInstant(addDays(fechas.at(-1)!, 1), ctx.timeZone)
+    const existentes = (await eventosEntre(localToInstant(fechas[0]!, ctx.timeZone), ventanaFin)).filter((e) => !e.todoElDia)
+
+    const conflictos: Conflicto[] = []
+    for (const dia of fechas) {
+      const a = localToInstant(`${dia}T${horaInicio}`, ctx.timeZone)
+      const b = localToInstant(`${dia}T${horaFin}`, ctx.timeZone)
+      for (const e of existentes) {
+        if (overlaps(a, b, e.inicio, e.fin)) {
+          conflictos.push({ titulo: e.titulo, calendario: e.calendario, inicio: local(e.inicio), fin: local(e.fin) })
+        }
+      }
+    }
+    if (conflictos.length && !aceptarConflicto) {
+      return { titulo, creado: false, motivo: 'Choca con otros eventos. Pregunta al usuario antes de forzarlo.', conflictos }
+    }
+
+    const { id } = await ctx.api.insertEvent(await ctx.assistantCalendarId(), {
+      titulo,
+      inicio: localToInstant(inicio, ctx.timeZone),
+      fin: localToInstant(fin, ctx.timeZone),
+      timeZone: ctx.timeZone,
+      recurrencia,
+      descripcion: 'Creado por tu asistente.',
+    })
+    const hora = `${inicio.slice(0, 10)} ${horaInicio}–${horaFin}`
+    ctx.onChange?.(`📅 Creé: ${titulo} · ${hora}${repetir ? ` · se repite (${repetir.frecuencia})` : ''}`)
+    return { titulo, creado: true, id, inicio, fin, repetir: recurrencia?.[0] ?? null, conflictosAceptados: conflictos.length }
+  }
+
+  // Una sola herramienta que acepta una LISTA de bloques: los modelos pequeños hacen una llamada y paran,
+  // así que "9 a 10, 10 a 11 y 12 a 2" debe caber en una llamada.
   const bloquearTiempo = tool({
     name: 'bloquear_tiempo',
     description:
-      'Crea un bloque en el calendario "Asistente" (el único donde puedes escribir). ' +
-      'Revisa choques con todos los calendarios: si hay choque NO crea nada y devuelve los conflictos; ' +
-      'pregunta al usuario y solo entonces repite con aceptarConflicto=true.',
+      'Crea uno o VARIOS bloques en el calendario "Asistente" (el único donde puedes escribir), en UNA sola llamada: ' +
+      'pon todos los bloques que pidió el usuario en "bloques". Revisa choques con todos los calendarios: los que chocan ' +
+      'no se crean y vuelven con sus conflictos; pregunta al usuario y solo entonces repite esos con aceptarConflicto=true.',
     inputSchema: z.object({
-      titulo: z.string().min(1).max(120),
-      inicio: z.string().regex(LOCAL_DATETIME).describe('Hora local YYYY-MM-DDTHH:mm'),
-      fin: z.string().regex(LOCAL_DATETIME).describe('Hora local YYYY-MM-DDTHH:mm'),
-      repetir: repetirSchema.optional(),
+      bloques: z.array(bloqueSchema).min(1).max(10).describe('Todos los bloques pedidos, en orden'),
       aceptarConflicto: z.boolean().default(false),
     }),
-    callback: async ({ titulo, inicio, fin, repetir, aceptarConflicto }) => {
-      if (fin <= inicio) throw new Error('"fin" debe ser posterior a "inicio"')
-      if (fin.slice(0, 10) !== inicio.slice(0, 10)) throw new Error('Un bloque no puede cruzar medianoche')
-      const ahora = ctx.now?.() ?? new Date()
-      if (localToInstant(fin, ctx.timeZone) <= ahora) {
-        throw new Error(`Ese horario ya pasó (ahora son las ${local(ahora)}). Usa calcular_hora para horas relativas.`)
-      }
-      const recurrencia = repetir ? [buildRRule(repetir)] : undefined
-
-      const horaInicio = inicio.slice(11)
-      const horaFin = fin.slice(11)
-      const fechas = ocurrencias(inicio.slice(0, 10), repetir)
-      const ventanaFin = localToInstant(addDays(fechas.at(-1)!, 1), ctx.timeZone)
-      const existentes = (await eventosEntre(localToInstant(fechas[0]!, ctx.timeZone), ventanaFin)).filter(
-        (e) => !e.todoElDia,
-      )
-
-      const conflictos: Array<Pick<Evento, 'titulo'> & { calendario: string; inicio: string; fin: string }> = []
-      for (const dia of fechas) {
-        const a = localToInstant(`${dia}T${horaInicio}`, ctx.timeZone)
-        const b = localToInstant(`${dia}T${horaFin}`, ctx.timeZone)
-        for (const e of existentes) {
-          if (overlaps(a, b, e.inicio, e.fin)) {
-            conflictos.push({ titulo: e.titulo, calendario: e.calendario, inicio: local(e.inicio), fin: local(e.fin) })
-          }
-        }
-      }
-
-      if (conflictos.length && !aceptarConflicto) {
-        return { creado: false, motivo: 'Choca con otros eventos. Pregunta al usuario antes de forzarlo.', conflictos }
-      }
-
-      const calendarId = await ctx.assistantCalendarId()
-      const { id } = await ctx.api.insertEvent(calendarId, {
-        titulo,
-        inicio: localToInstant(inicio, ctx.timeZone),
-        fin: localToInstant(fin, ctx.timeZone),
-        timeZone: ctx.timeZone,
-        recurrencia,
-        descripcion: 'Creado por tu asistente.',
-      })
-      const hora = `${inicio.slice(0, 10)} ${inicio.slice(11)}–${fin.slice(11)}`
-      ctx.onChange?.(`📅 Creé: ${titulo} · ${hora}${repetir ? ` · se repite (${repetir.frecuencia})` : ''}`)
-      return { creado: true, id, titulo, inicio, fin, repetir: recurrencia?.[0] ?? null, conflictosAceptados: conflictos.length }
+    callback: async ({ bloques, aceptarConflicto }) => {
+      const resultados = []
+      for (const b of bloques) resultados.push(await crearBloque(b, aceptarConflicto)) // en orden: cada uno ve los anteriores
+      const creados = resultados.filter((r) => r.creado).length
+      return { resumen: `Creados ${creados} de ${bloques.length}`, resultados }
     },
   })
 

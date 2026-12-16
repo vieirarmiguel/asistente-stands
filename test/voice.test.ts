@@ -15,7 +15,7 @@ describe('notas de voz', () => {
     const asistente = await api.createCalendar('Asistente')
     const model = new ScriptedModel([
       { tools: [{ name: 'calcular_hora', input: { sumarMinutos: 10 } }] },
-      { tools: [{ name: 'bloquear_tiempo', input: { titulo: 'Gimnasio', inicio: '2026-12-15T10:21', fin: '2026-12-15T11:21' } }] },
+      { tools: [{ name: 'bloquear_tiempo', input: { bloques: [{ titulo: 'Gimnasio', inicio: '2026-12-15T10:21', fin: '2026-12-15T11:21' }] } }] },
       { text: 'Listo, gimnasio de 10:21 a 11:21.' },
     ])
     const assistant = new Assistant({

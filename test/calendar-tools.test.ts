@@ -36,6 +36,14 @@ describe('tools de calendario', () => {
   let api: InMemoryCalendarApi
   let tools: ReturnType<typeof createCalendarTools>
   let asistenteId: string
+  /** Crea un bloque con la herramienta (lote de 1) y devuelve su resultado. */
+  const uno = async (input: { titulo: string; inicio: string; fin: string; repetir?: object; aceptarConflicto?: boolean }) => {
+    const { aceptarConflicto = false, ...bloque } = input
+    const r = (await tools.bloquearTiempo.invoke({ bloques: [bloque as never], aceptarConflicto })) as {
+      resultados: Array<{ creado: boolean; error?: string; conflictos?: Array<{ titulo: string; inicio: string }> }>
+    }
+    return r.resultados[0]!
+  }
 
   beforeEach(async () => {
     api = new InMemoryCalendarApi()
@@ -64,27 +72,27 @@ describe('tools de calendario', () => {
   it('bloquear_tiempo NO crea nada si choca, y devuelve el conflicto', async () => {
     api.seed({ calendarId: 'madrid', titulo: 'Real Madrid vs Sevilla', inicio: at('2026-12-15T15:00'), fin: at('2026-12-15T17:00') })
 
-    const res = (await tools.bloquearTiempo.invoke({
+    const res = (await uno({
       titulo: 'Trabajo profundo',
       inicio: '2026-12-15T16:00',
       fin: '2026-12-15T18:00',
       aceptarConflicto: false,
-    })) as { creado: boolean; conflictos: Array<{ titulo: string }> }
+    }))
 
     expect(res.creado).toBe(false)
-    expect(res.conflictos[0]?.titulo).toBe('Real Madrid vs Sevilla')
+    expect(res.conflictos?.[0]?.titulo).toBe('Real Madrid vs Sevilla')
     expect(api.events.filter((e) => e.calendarId === asistenteId)).toHaveLength(0)
   })
 
   it('con confirmación crea el bloque, y siempre en el calendario Asistente', async () => {
     api.seed({ calendarId: 'madrid', titulo: 'Partido', inicio: at('2026-12-15T15:00'), fin: at('2026-12-15T17:00') })
 
-    const res = (await tools.bloquearTiempo.invoke({
+    const res = (await uno({
       titulo: 'Trabajo profundo',
       inicio: '2026-12-15T16:00',
       fin: '2026-12-15T18:00',
       aceptarConflicto: true,
-    })) as { creado: boolean }
+    }))
 
     expect(res.creado).toBe(true)
     const creados = api.events.filter((e) => e.titulo === 'Trabajo profundo')
@@ -95,28 +103,38 @@ describe('tools de calendario', () => {
   it('una rutina diaria detecta choques en los próximos días', async () => {
     api.seed({ calendarId: 'primary', titulo: 'Dentista', inicio: at('2026-12-17T07:30'), fin: at('2026-12-17T08:30') })
 
-    const res = (await tools.bloquearTiempo.invoke({
+    const res = (await uno({
       titulo: 'Gimnasio',
       inicio: '2026-12-15T07:00',
       fin: '2026-12-15T08:00',
       repetir: { frecuencia: 'diaria' },
       aceptarConflicto: false,
-    })) as { creado: boolean; conflictos: Array<{ titulo: string; inicio: string }> }
+    }))
 
     expect(res.creado).toBe(false)
     expect(res.conflictos).toEqual([expect.objectContaining({ titulo: 'Dentista', inicio: '2026-12-17T07:30' })])
   })
 
   it('rechaza bloques que ya pasaron', async () => {
-    await expect(
-      tools.bloquearTiempo.invoke({ titulo: 'x', inicio: '2026-12-13T10:00', fin: '2026-12-13T11:00', aceptarConflicto: false }),
-    ).rejects.toThrow(/ya pasó/)
+    expect((await uno({ titulo: 'x', inicio: '2026-12-13T10:00', fin: '2026-12-13T11:00' })).error).toMatch(/ya pasó/)
   })
 
   it('rechaza bloques con horas incoherentes', async () => {
-    await expect(
-      tools.bloquearTiempo.invoke({ titulo: 'x', inicio: '2026-12-15T10:00', fin: '2026-12-15T09:00', aceptarConflicto: false }),
-    ).rejects.toThrow()
+    expect((await uno({ titulo: 'x', inicio: '2026-12-15T10:00', fin: '2026-12-15T09:00' })).error).toBeTruthy()
+  })
+
+  it('un lote crea todos los bloques en una llamada y cada uno ve a los anteriores', async () => {
+    const r = (await tools.bloquearTiempo.invoke({
+      bloques: [
+        { titulo: 'Presentación', inicio: '2026-12-15T09:00', fin: '2026-12-15T10:00' },
+        { titulo: 'Post LinkedIn', inicio: '2026-12-15T10:00', fin: '2026-12-15T11:00' },
+        { titulo: 'Almuerzo con Lilian', inicio: '2026-12-15T12:00', fin: '2026-12-15T14:00' },
+        { titulo: 'Choca con el almuerzo', inicio: '2026-12-15T13:00', fin: '2026-12-15T13:30' },
+      ],
+      aceptarConflicto: false,
+    })) as { resumen: string; resultados: Array<{ titulo: string; creado: boolean }> }
+    expect(r.resumen).toBe('Creados 3 de 4')
+    expect(r.resultados.map((x) => x.creado)).toEqual([true, true, true, false])
   })
 
   it('el calendario solo deja escribir donde la app creó el calendario (como el scope real)', async () => {
