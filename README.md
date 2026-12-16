@@ -88,6 +88,17 @@ muestra el modo y si LM Studio y whisper responden.
 
 Telegram, Google Calendar y Craft son servicios en la nube en cualquier modo: "local" se refiere a la IA.
 
+**Híbrido por tarea** (`HYBRID_BRIEF`, por defecto `nube`): en híbrido, el chat y las acciones van al modelo local y el
+brief de la mañana a la nube, que tiene mejor criterio y tarda segundos. Con `HYBRID_BRIEF=local`, también el brief es local.
+
+**Velocidad del brief:** el código lee la agenda y las tareas y se las entrega al modelo ya preparadas: una llamada en
+lugar de 4 a 6. La agenda que ves la arma el código con los eventos reales (el modelo no puede inventarla), y los
+bloques propuestos se filtran (pasados, solapados o en choque). En modelos con razonamiento (Qwen 3.5), desactiva
+*thinking* en LM Studio: es lo que más acelera.
+
+**Ocio:** los eventos de calendarios cuyo nombre contiene algo de `LEISURE_CALENDARS` (madrid, f1, fútbol…) llegan
+marcados como ocio: planes opcionales, no compromisos de trabajo.
+
 ### Configurar lo local (una vez)
 
 **Cerebro: LM Studio**

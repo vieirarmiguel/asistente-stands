@@ -10,10 +10,11 @@ import { inMemory, inMemoryConversation, MemoryStore, type ConversationBackend, 
 
 import { Brief, briefJsonAsk, cleanSuggestions, extractJson, renderBrief } from './brief'
 import { addGuardrails } from './guardrails'
-import { briefAsk, eveningAsk, systemPrompt, weeklyAsk } from './prompts'
+import { briefAsk, briefWithDataAsk, eveningAsk, systemPrompt, weeklyAsk } from './prompts'
 import { createCalendarTools, type CalendarToolsContext } from './tools/calendar'
 import { createMemoryTools } from './tools/memory'
 import { createTimeTool, nowLabel, weekdayOf } from './tools/time'
+import { formatAgenda, isLeisure } from './agenda'
 
 export interface AssistantDeps {
   config: Config
@@ -29,6 +30,15 @@ export interface AssistantDeps {
   conversation?: ConversationBackend
   /** Avisos del sistema (p. ej. "respondió la nube") que se añaden a la respuesta. */
   notices?: Notices
+  /** Lee las tareas pendientes (Craft o demo) para precargarlas en el brief. */
+  readTasks?: () => Promise<string>
+  /**
+   * 'json': el modelo devuelve el brief como JSON en texto (modelos locales, sin forzar herramientas).
+   * 'structured': salida estructurada de Strands (modelos en la nube). Por defecto 'structured'.
+   */
+  briefFormat?: 'structured' | 'json'
+  /** Envuelve la ejecución del brief (p. ej. híbrido: forzar la nube solo para el brief). */
+  routeBrief?: <T>(job: () => Promise<T>) => Promise<T>
   /** Para tests: fija "hoy". */
   now?: () => Date
 }
@@ -48,7 +58,7 @@ export class Assistant {
     const calendarTools = [
       createTimeTool({ timeZone: deps.config.USER_TIMEZONE, now: deps.now }),
       ...createMemoryTools(this.memory),
-      ...(deps.calendar ? createCalendarTools({ now: deps.now, ...deps.calendar }).all : []),
+      ...(deps.calendar ? createCalendarTools({ now: deps.now, leisure: deps.config.LEISURE_CALENDARS, ...deps.calendar }).all : []),
     ]
     const extra = deps.extraTools ?? []
     this.tools = [...calendarTools, ...extra, ...(deps.craft ? [deps.craft] : [])]
@@ -136,54 +146,96 @@ export class Assistant {
     })
   }
 
-  /** Eventos con hora de hoy (todos los calendarios), en hora local: para filtrar bloques imposibles. */
-  private async ocupadoHoy() {
+  /** Eventos de hoy y mañana (todos los calendarios), leídos por el código. */
+  private async agendaDatos() {
     const cal = this.deps.calendar
     if (!cal) return []
     const tz = this.deps.config.USER_TIMEZONE
     const hoy = this.today()
     const desde = localToInstant(hoy, tz)
-    const hasta = localToInstant(addDays(hoy, 1), tz)
+    const hasta = localToInstant(addDays(hoy, 2), tz)
     const calendarios = await cal.api.listCalendars()
-    const eventos = (await Promise.all(calendarios.map((c) => cal.api.listEvents(c.id, desde, hasta)))).flat()
-    return eventos.filter((e) => !e.todoElDia).map((e) => ({ inicio: instantToLocal(e.inicio, tz), fin: instantToLocal(e.fin, tz) }))
+    const porCal = await Promise.all(
+      calendarios.map(async (c) => (await cal.api.listEvents(c.id, desde, hasta)).map((e) => ({ ...e, calendario: c.nombre }))),
+    )
+    return porCal
+      .flat()
+      .sort((a, b) => a.inicio.getTime() - b.inicio.getTime())
+      .map((e) => ({
+        titulo: e.titulo,
+        calendario: e.calendario,
+        ocio: isLeisure(e.calendario, this.deps.config.LEISURE_CALENDARS),
+        todoElDia: e.todoElDia,
+        dia: e.todoElDia ? e.inicio.toISOString().slice(0, 10) : instantToLocal(e.inicio, tz).slice(0, 10),
+        inicio: instantToLocal(e.inicio, tz),
+        fin: instantToLocal(e.fin, tz),
+      }))
   }
 
   /**
-   * Brief del día. Con modelos grandes usa salida estructurada. Si el modelo no la entrega (pasa con modelos
-   * locales pequeños), pide el JSON en texto y lo lee con tolerancia; si tampoco, muestra su resumen tal cual.
-   * Nunca falla por formato.
+   * Brief del día, rápido y fiable:
+   * - El CÓDIGO lee agenda y tareas y se las da al modelo: 1 llamada en vez de 4-6.
+   * - La agenda que ves la arma el código con los eventos reales (el modelo no puede inventarla).
+   * - Formato: estructurado (nube) o JSON en texto (local); si falla, se rescata o se muestra tal cual.
+   * - Los bloques sugeridos se filtran en código (pasados, solapados, en choque con la agenda).
    */
   brief(): Promise<{ brief: Brief | null; text: string; toolsUsadas: string[] }> {
     return this.serial(async () => {
       const today = this.today()
       const ahora = instantToLocal(this.deps.now?.() ?? new Date(), this.deps.config.USER_TIMEZONE)
+      const eventos = await this.agendaDatos().catch(() => [])
+      const tareas = this.deps.readTasks ? await this.deps.readTasks().catch(() => '(no pude leer las tareas)') : null
+      const precargado = Boolean(this.deps.calendar) && tareas !== null
+      const json = this.deps.briefFormat === 'json'
 
-      const { value, memoria } = await this.run(async (a) => {
-        let brief: Brief | null = null
-        let texto = ''
-        let toolsUsadas: string[] = []
-        try {
-          const result = await a.invoke(this.stamp(briefAsk(today, addDays(today, 1))), { structuredOutputSchema: Brief })
-          brief = Brief.parse(result.structuredOutput)
-          toolsUsadas = (result.invocationState.toolsUsadas as string[] | undefined) ?? []
-        } catch (err) {
-          if (!(err instanceof StructuredOutputError)) throw err
-          const result = await a.invoke(this.stamp(briefJsonAsk))
-          texto = result.toString().trim()
-          const parsed = Brief.safeParse(extractJson(texto))
-          if (parsed.success) brief = parsed.data
-          toolsUsadas = (result.invocationState.toolsUsadas as string[] | undefined) ?? []
-        }
-        return { brief, texto, toolsUsadas }
-      })
+      const pedido = precargado
+        ? briefWithDataAsk({ today, agenda: formatAgenda(eventos), tareas: tareas!.slice(0, 12_000), json })
+        : json
+          ? `${briefAsk(today, addDays(today, 1))}\n\n${briefJsonAsk}`
+          : briefAsk(today, addDays(today, 1))
+
+      const ejecutar = () =>
+        this.run(async (a) => {
+          let brief: Brief | null = null
+          let texto = ''
+          let toolsUsadas: string[] = []
+          const leerJson = async (prompt: string) => {
+            const result = await a.invoke(this.stamp(prompt))
+            texto = result.toString().trim()
+            const parsed = Brief.safeParse(extractJson(texto))
+            if (parsed.success) brief = parsed.data
+            toolsUsadas = (result.invocationState.toolsUsadas as string[] | undefined) ?? []
+          }
+          if (json) {
+            await leerJson(precargado ? `${pedido}\n\n${briefJsonAsk}` : pedido)
+          } else {
+            try {
+              const result = await a.invoke(this.stamp(pedido), { structuredOutputSchema: Brief })
+              brief = Brief.parse(result.structuredOutput)
+              toolsUsadas = (result.invocationState.toolsUsadas as string[] | undefined) ?? []
+            } catch (err) {
+              if (!(err instanceof StructuredOutputError)) throw err
+              await leerJson(briefJsonAsk)
+            }
+          }
+          return { brief: brief as Brief | null, texto, toolsUsadas }
+        })
+
+      const { value, memoria } = await (this.deps.routeBrief ? this.deps.routeBrief(ejecutar) : ejecutar())
 
       if (!value.brief) {
         const aviso = '📝 El modelo no entregó el formato del brief; te muestro su resumen tal cual.'
         return { brief: null, text: Assistant.withMemory(`${value.texto}\n\n${aviso}`, memoria), toolsUsadas: value.toolsUsadas }
       }
 
-      const { brief, descartados } = cleanSuggestions(value.brief, { ahora, ocupado: await this.ocupadoHoy().catch(() => []) })
+      // La agenda la pone el código, con los eventos reales de hoy.
+      const deHoy = eventos.filter((e) => e.dia === today)
+      const conAgenda: Brief = this.deps.calendar
+        ? { ...value.brief, agenda: deHoy.slice(0, 10).map((e) => ({ hora: e.todoElDia ? 'todo el día' : `${e.inicio.slice(11)}–${e.fin.slice(11)}`, titulo: e.ocio ? `${e.titulo} (ocio)` : e.titulo })) }
+        : value.brief
+
+      const ocupado = deHoy.filter((e) => !e.todoElDia).map((e) => ({ inicio: e.inicio, fin: e.fin }))
+      const { brief, descartados } = cleanSuggestions(conAgenda, { ahora, ocupado })
       const nota = descartados ? `\n\n🛡️ Descarté ${descartados} bloque(s) propuesto(s): ya pasaron o chocaban con tu agenda.` : ''
       return { brief, text: Assistant.withMemory(renderBrief(brief) + nota, memoria), toolsUsadas: value.toolsUsadas }
     })
