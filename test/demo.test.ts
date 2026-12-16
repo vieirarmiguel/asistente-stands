@@ -15,7 +15,10 @@ const TZ = 'America/Caracas'
 describe('modo demo', () => {
   it('no contiene datos reales (perfil, empresa, productos)', () => {
     const fuente = readFileSync('src/demo.ts', 'utf8')
-    for (const real of ['Miguel', 'Telefónica', 'Movistar', 'vieirarmiguel', 'Caracas']) {
+    // Palabras privadas extra (empresa, productos, personas) por variable de entorno, para no escribirlas en el repo:
+    // DEMO_PALABRAS_PRIVADAS="Empresa,Producto,Persona" pnpm test
+    const extra = (process.env.DEMO_PALABRAS_PRIVADAS ?? '').split(',').map((w) => w.trim()).filter(Boolean)
+    for (const real of ['Miguel', 'vieirarmiguel', 'Caracas', ...extra]) {
       expect(fuente).not.toContain(real)
     }
   })
