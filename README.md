@@ -5,7 +5,9 @@ abordarlo, y bloquea tiempo en tu agenda. Te habla por **Telegram**: brief por l
 el domingo.
 
 > Inspirado en el taller de Strands de [midudev](https://github.com/midudev/strands-midu-demo) (un coach de running).
-> Mismos conceptos de Strands, otro problema y código escrito desde cero.
+> Mismos conceptos de Strands, otro problema y código escrito desde cero, con IA como copiloto de código.
+
+**Pruébalo sin instalar nada:** [demo interactiva de la oficina](https://vieirarmiguel.com/asistente/) (datos inventados, sin IA detrás).
 
 ## Qué hace
 
@@ -232,9 +234,16 @@ tests, sin canal de salida, sin puertos abiertos, tokens cifrados, un usuario po
 
 1. `pnpm check:private` → debe decir "Ningún archivo privado en git".
 2. CI en verde (incluye gitleaks sobre todo el historial).
-3. Elige una licencia (MIT recomendada).
+3. Licencia: MIT (ver [LICENSE](LICENSE)).
 4. Graba la demo con `DEMO=1`: nunca con tu agenda o tus tareas reales.
 5. Settings → General → Change visibility → Public.
+
+## Demo pública (sin IA)
+
+`pnpm exportar-demo [ruta]` genera un HTML estático de la oficina en el que el visitante elige escenarios
+(¿qué tengo hoy?, una presentación, una nota de voz, un intento de borrar Craft) y ve al agente trabajar.
+No hay modelo ni servidor detrás: reproduce con datos inventados lo que hace el asistente real.
+`?demo=1&video` en la oficina local es el encuadre 4:5 que se usó para grabar el vídeo.
 
 ## Despliegue (fase 3)
 

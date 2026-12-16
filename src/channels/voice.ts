@@ -10,7 +10,7 @@ export const MAX_VOICE_SECONDS = 180 // notas largas = más coste y más errores
 export type Transcriber = (audio: Buffer, filename: string) => Promise<string>
 
 /** Vocabulario que ayuda al modelo de voz con nombres propios (no es una instrucción). */
-const HINTS = 'Craft, Telegram, Google Calendar, Movistar GO, Real Madrid, Fórmula 1, gimnasio, bloque, recordatorio'
+const HINTS = 'Craft, Telegram, Google Calendar, gimnasio, bloque, recordatorio, presentación, reunión'
 
 function openAITranscriber(config: Config): Transcriber | null {
   if (!config.OPENAI_API_KEY) return null
