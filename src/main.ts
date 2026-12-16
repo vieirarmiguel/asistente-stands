@@ -1,18 +1,38 @@
 // Proceso principal: bot de Telegram (long polling) + avisos programados.
-import { aiStatus, describeAi } from './ai'
+import { aiStatus, describeAi, resolveAi } from './ai'
 import { bootstrap } from './bootstrap'
 import { createTelegramBot } from './channels/telegram'
 import { config, requireVars } from './config'
 import { log } from './lib/log'
 import { startScheduler } from './scheduler'
 import { createTranscriber } from './channels/voice'
+import { office } from './office/bus'
 import { startOfficeServer } from './office/server'
+import { watchSystem } from './office/sistema'
 
 const { TELEGRAM_BOT_TOKEN } = requireVars(config, ['TELEGRAM_BOT_TOKEN'], 'el bot de Telegram')
 const setupMode = config.TELEGRAM_ALLOWED_CHAT_ID === undefined
 
+// Oficina en vivo, solo en tu Mac (127.0.0.1). Arranca la PRIMERA para ver cómo se enciende todo.
+const plan = setupMode ? null : resolveAi(config)
+const oficina =
+  plan && config.OFFICE_PORT
+    ? startOfficeServer({
+        port: config.OFFICE_PORT,
+        info: { modo: describeAi(plan), local: plan.local?.modelId, nube: plan.cloud?.modelId, demo: config.DEMO },
+      })
+    : null
+const vigia = oficina && plan ? watchSystem(config, plan) : null
+if (oficina) for (const p of ['telegram', 'agenda', 'craft', 'memoria'] as const) office.setSystem(p, 'off', 'Conectando…')
+
 // En modo configuración el bot solo dice tu chat id: no hace falta modelo, Google ni Craft.
 const runtime = setupMode ? null : await bootstrap(config)
+if (runtime) {
+  const { agenda, craft, demo } = runtime.piezas
+  office.setSystem('agenda', agenda ? 'on' : 'off', demo ? 'Datos de demo' : agenda ? 'Google Calendar' : 'Falta pnpm auth:google')
+  office.setSystem('craft', craft ? 'on' : 'off', demo ? 'Datos de demo' : craft ? 'Tareas y notas' : 'Falta pnpm auth:craft')
+  office.setSystem('memoria', 'on', demo ? 'Memoria de demo, se borra al salir' : 'Cifrada en tu Mac')
+}
 
 const { bot, send } = createTelegramBot({
   token: TELEGRAM_BOT_TOKEN,
@@ -24,23 +44,11 @@ const { bot, send } = createTelegramBot({
 
 const jobs = runtime ? startScheduler(config, runtime.assistant, send) : []
 
-// Oficina en vivo, solo en tu Mac (127.0.0.1)
-const oficina =
-  runtime && config.OFFICE_PORT
-    ? startOfficeServer({
-        port: config.OFFICE_PORT,
-        info: {
-          modo: describeAi(runtime.plan),
-          local: runtime.plan.local?.modelId,
-          nube: runtime.plan.cloud?.modelId,
-        },
-      })
-    : null
-
 async function shutdown(signal: string) {
   log.info('main', `apagando (${signal})`)
   for (const j of jobs) await j.stop()
   await bot.stop()
+  vigia?.stop()
   oficina?.close()
   await runtime?.craft?.disconnect().catch(() => {})
   process.exit(0)
@@ -49,6 +57,8 @@ process.once('SIGINT', () => void shutdown('SIGINT'))
 process.once('SIGTERM', () => void shutdown('SIGTERM'))
 
 await bot.start({
-  onStart: (me) =>
-    log.info('telegram', setupMode ? `@${me.username} en modo configuración: envíale /start` : `bot @${me.username} escuchando`),
+  onStart: (me) => {
+    log.info('telegram', setupMode ? `@${me.username} en modo configuración: envíale /start` : `bot @${me.username} escuchando`)
+    office.setSystem('telegram', 'on', `@${me.username}`)
+  },
 })

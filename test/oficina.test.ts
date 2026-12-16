@@ -76,3 +76,46 @@ describe('oficina', () => {
     server.close()
   })
 })
+
+describe('encendido de la oficina', () => {
+  it('setSystem solo publica cambios y la página recibe el estado al conectar', async () => {
+    const eventos: StampedEvent[] = []
+    const fn = (e: StampedEvent) => eventos.push(e)
+    office.on('event', fn)
+    office.setSystem('voz', 'off', 'whisper apagado')
+    office.setSystem('voz', 'off', 'whisper apagado')
+    office.setSystem('voz', 'on', 'whisper en tu Mac')
+    office.off('event', fn)
+    expect(eventos.filter((e) => e.t === 'sistema')).toHaveLength(2)
+
+    const server = startOfficeServer({ port: 0, info: { modo: 'demo' } })
+    await new Promise((r) => server.once('listening', r))
+    const { port } = server.address() as { port: number }
+    const res = await fetch(`http://127.0.0.1:${port}/events`)
+    const reader = res.body!.getReader()
+    const { value } = await reader.read()
+    const hola = JSON.parse(new TextDecoder().decode(value).split('data: ')[1]!)
+    expect(hola.sistema.voz).toEqual({ estado: 'on', detalle: 'whisper en tu Mac' })
+    await reader.cancel()
+    server.close()
+  })
+
+  it('el vigía distingue modelo cargado de modelo solo descargado (LM Studio)', async () => {
+    const { createServer } = await import('node:http')
+    const { modelLoaded } = await import('../src/office/sistema')
+    let cargado = false
+    const lm = createServer((req, res) => {
+      res.setHeader('content-type', 'application/json')
+      if (req.url === '/api/v0/models') {
+        res.end(JSON.stringify({ data: [{ id: 'qwen3.5-9b', state: cargado ? 'loaded' : 'not-loaded' }] }))
+      } else res.end(JSON.stringify({ data: [{ id: 'qwen3.5-9b' }] }))
+    })
+    await new Promise<void>((r) => lm.listen(0, '127.0.0.1', r))
+    const base = `http://127.0.0.1:${(lm.address() as { port: number }).port}/v1`
+    expect(await modelLoaded(base, 'qwen3.5-9b')).toBe(false)
+    cargado = true
+    expect(await modelLoaded(base, 'qwen3.5-9b')).toBe(true)
+    expect(await modelLoaded('http://127.0.0.1:1/v1', 'qwen3.5-9b')).toBe(false)
+    lm.close()
+  })
+})

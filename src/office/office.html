@@ -69,7 +69,10 @@
   .estacion .nombre { font-weight: 600; font-size: 15px; line-height: 1.1; }
   .estacion .detalle { color: var(--gris); font-size: 13px; line-height: 1.15; }
   .estacion svg { display: block; overflow: visible; }
-  .estacion.destello svg { animation: destello 1.2s ease-out; }
+  .estacion.destello svg, .estacion.destello .mesa { animation: destello 1.2s ease-out; }
+  .estacion { transition: opacity .6s, filter .6s; }
+  .estacion.apagado { opacity: .38; filter: grayscale(1); }
+  .estacion.na { opacity: .22; filter: grayscale(1); }
   @keyframes destello { 0% { transform: scale(1.12); filter: drop-shadow(0 0 0 var(--tinta)); } 100% { transform: scale(1); } }
 
   /* Escritorios: lo protagonista */
@@ -177,7 +180,7 @@
     <div class="planta" id="planta" role="img" aria-label="Plano de la oficina con el asistente trabajando">
       <div class="puerta"></div>
 
-      <div class="estacion" data-id="agenda" style="left:15%;top:17%">
+      <div class="estacion apagado" data-id="agenda" data-pieza="agenda" style="left:15%;top:17%">
         <svg width="64" height="54" viewBox="0 0 64 54" aria-hidden="true">
           <rect x="2" y="6" width="60" height="46" rx="6" fill="#fff" stroke="#1D2B3A" stroke-width="3"/>
           <rect x="2" y="6" width="60" height="12" rx="6" fill="#1D2B3A"/>
@@ -191,7 +194,7 @@
         <div class="detalle">Google Calendar</div>
       </div>
 
-      <div class="estacion" data-id="craft" style="left:50%;top:15%">
+      <div class="estacion apagado" data-id="craft" data-pieza="craft" style="left:50%;top:15%">
         <svg width="78" height="50" viewBox="0 0 78 50" aria-hidden="true">
           <rect x="2" y="44" width="74" height="5" rx="2" fill="#1D2B3A"/>
           <rect x="8" y="10" width="11" height="34" rx="2" fill="#1F8A5B"/>
@@ -204,7 +207,7 @@
         <div class="detalle">Tareas y notas</div>
       </div>
 
-      <div class="estacion" data-id="memoria" style="left:85%;top:17%">
+      <div class="estacion apagado" data-id="memoria" data-pieza="memoria" style="left:85%;top:17%">
         <svg width="50" height="58" viewBox="0 0 50 58" aria-hidden="true">
           <rect x="3" y="3" width="44" height="52" rx="5" fill="#fff" stroke="#1D2B3A" stroke-width="3"/>
           <line x1="3" y1="20" x2="47" y2="20" stroke="#1D2B3A" stroke-width="3"/>
@@ -215,14 +218,14 @@
         <div class="detalle">Lo que recuerda de ti</div>
       </div>
 
-      <div class="estacion escritorio local" data-id="local" style="left:20%;top:55%">
+      <div class="estacion escritorio local apagado" data-id="local" data-pieza="local" style="left:20%;top:55%">
         <div class="mesa"><div class="pantalla"><i></i></div><div class="lampara"></div></div>
         <div class="nombre">Mi Mac</div>
         <div class="detalle" id="detalleLocal">Modelo local, gratis</div>
         <div class="reloj" id="relojLocal"></div>
       </div>
 
-      <div class="estacion escritorio nube" data-id="nube" style="left:80%;top:55%">
+      <div class="estacion escritorio nube apagado" data-id="nube" data-pieza="nube" style="left:80%;top:55%">
         <div class="mesa"><div class="pantalla"><i></i></div><div class="lampara"></div></div>
         <div class="nombre">Nube</div>
         <div class="detalle" id="detalleNube">Para lo pesado</div>
@@ -240,14 +243,26 @@
         <div class="detalle">Ligero en mi Mac, pesado en la nube</div>
       </div>
 
-      <div class="estacion" data-id="recepcion" style="left:50%;top:84%">
+      <div class="estacion apagado" data-id="recepcion" data-pieza="telegram" style="left:50%;top:84%">
         <svg width="60" height="40" viewBox="0 0 60 40" aria-hidden="true">
           <rect x="2" y="12" width="56" height="26" rx="5" fill="#fff" stroke="#1D2B3A" stroke-width="3"/>
           <path d="M2 16 L30 30 L58 16" fill="none" stroke="#1D2B3A" stroke-width="3"/>
           <rect x="24" y="2" width="12" height="8" rx="2" fill="#2F62D8"/>
         </svg>
         <div class="nombre">Recepción</div>
-        <div class="detalle">Telegram y notas de voz</div>
+        <div class="detalle">Telegram</div>
+      </div>
+
+      <div class="estacion apagado" data-id="voz" data-pieza="voz" style="left:16%;top:84%">
+        <svg width="40" height="54" viewBox="0 0 40 54" aria-hidden="true">
+          <rect x="11" y="2" width="18" height="30" rx="9" fill="#fff" stroke="#1D2B3A" stroke-width="3"/>
+          <line x1="11" y1="14" x2="29" y2="14" stroke="#1D2B3A" stroke-width="2"/>
+          <line x1="11" y1="21" x2="29" y2="21" stroke="#1D2B3A" stroke-width="2"/>
+          <path d="M4 24 C4 34 11 40 20 40 C29 40 36 34 36 24" fill="none" stroke="#1F8A5B" stroke-width="3" stroke-linecap="round"/>
+          <rect x="18" y="40" width="4" height="9" fill="#1D2B3A"/><rect x="10" y="48" width="20" height="4" rx="2" fill="#1D2B3A"/>
+        </svg>
+        <div class="nombre">Voz</div>
+        <div class="detalle">Notas de voz</div>
       </div>
 
       <div class="estacion" data-id="seguridad" style="left:84%;top:84%">
@@ -298,7 +313,7 @@
   const SITIOS = {
     agenda: [27, 25], craft: [61, 22], memoria: [75, 26],
     local: [36, 54], nube: [64, 54], router: [43, 48],
-    recepcion: [40, 91], seguridad: [75, 91],
+    recepcion: [40, 91], seguridad: [75, 91], voz: [27, 91],
   }
   const TOOLS = {
     ver_agenda: ['agenda', 'Miro tu calendario'],
@@ -313,7 +328,29 @@
     calcular_hora: [null, 'Calculo la hora exacta'],
   }
 
-  const st = { sitio: 'recepcion', cerebro: 'local', pensando: false, desde: 0, cuenta: { local: 0, nube: 0 } }
+  const st = { sitio: 'recepcion', cerebro: 'local', pensando: false, desde: 0, cuenta: { local: 0, nube: 0 }, piezas: {}, lista: false }
+
+  // ---------- encendido de la oficina ----------
+  const PIEZAS = {
+    local: ['local', (d) => `Enciendo tu Mac: ${d} cargado`, (d) => `Tu Mac no está listo: ${d}`],
+    nube: ['nube', (d) => `La nube está disponible: ${d}`, (d) => `Sin nube: ${d}`],
+    voz: ['voz', (d) => `El oído está listo: ${d}`, (d) => `Sin voz local: ${d}`],
+    telegram: ['recepcion', (d) => `Abro la puerta: Telegram conectado (${d})`, (d) => `Telegram: ${d}`],
+    agenda: ['agenda', () => 'Conecto tu agenda', (d) => `Sin agenda: ${d}`],
+    craft: ['craft', () => 'Conecto Craft: tareas y notas', (d) => `Sin Craft: ${d}`],
+    memoria: ['memoria', () => 'Abro mi archivo de memoria', (d) => `Sin memoria: ${d}`],
+  }
+  function pintarPieza(pieza, estado, detalle) {
+    const el = planta.querySelector(`[data-pieza="${pieza}"]`)
+    if (!el) return
+    el.classList.toggle('apagado', estado === 'off')
+    el.classList.toggle('na', estado === 'na')
+    const d = el.querySelector('.detalle')
+    if (d && detalle) d.textContent = pieza === 'local' && estado === 'on' ? `${detalle}, gratis` : detalle
+    st.piezas[pieza] = estado
+    if (estado === 'off') st.lista = false
+  }
+  const todoEncendido = () => ![...planta.querySelectorAll('[data-pieza]')].some((el) => el.classList.contains('apagado'))
   const corto = (t, n = 90) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t)
 
   // ---------- movimiento y voz ----------
@@ -390,8 +427,9 @@
   async function manejar(e) {
     switch (e.t) {
       case 'in': {
-        await caminar('recepcion')
-        destello('recepcion')
+        const sitio = e.canal === 'voz' ? 'voz' : 'recepcion'
+        await caminar(sitio)
+        destello(sitio)
         if (e.canal === 'cron') { chat('nota', e.texto); return decir('Toca un aviso programado: me pongo con él') }
         if (e.canal === 'voz') { chat('nota', '🎙️ ' + e.texto); return decir('Me llegó una nota de voz. La escucho') }
         chat('yo', e.texto, e.ts)
@@ -453,6 +491,23 @@
         await caminar('recepcion')
         chat('bot', e.texto, e.ts)
         return decir('Te respondo por Telegram')
+      case 'sistema': {
+        const antes = st.piezas[e.pieza]
+        const [sitio, alEncender, alApagar] = PIEZAS[e.pieza] ?? []
+        // Sin animación: lo que no se usa, o un "apagado" que ya estaba (arranque o recarga)
+        if (!sitio || e.estado === 'na' || (e.estado === 'off' && antes !== 'on')) return pintarPieza(e.pieza, e.estado, e.detalle)
+        if (antes === e.estado) return pintarPieza(e.pieza, e.estado, e.detalle)
+        await caminar(sitio)
+        pintarPieza(e.pieza, e.estado, e.detalle)
+        destello(sitio)
+        await decir(e.estado === 'on' ? alEncender(e.detalle ?? '') : alApagar(e.detalle ?? ''), e.estado === 'on' ? undefined : 'alerta')
+        if (e.estado === 'on' && !st.lista && todoEncendido()) {
+          st.lista = true
+          await caminar('recepcion')
+          await decir('Oficina lista. Escríbeme por Telegram')
+        }
+        return
+      }
       case 'error':
         st.pensando = false
         escritorio(st.cerebro, false)
@@ -461,13 +516,20 @@
   }
 
   function pintarInfo(info) {
-    $('modo').textContent = `Modo ${info.modo}`
+    $('modo').textContent = `Modo ${info.modo}${info.demo ? ', con datos de demo' : ''}`
     if (info.local) $('detalleLocal').textContent = `${info.local}, gratis`
     if (info.nube) $('detalleNube').textContent = info.nube
   }
 
   // ---------- demo (sin bot): datos inventados ----------
   const GUION = [
+    [1200, { t: 'sistema', pieza: 'nube', estado: 'on', detalle: 'gpt-6-luna' }],
+    [400, { t: 'sistema', pieza: 'memoria', estado: 'on', detalle: 'Cifrada en tu Mac' }],
+    [300, { t: 'sistema', pieza: 'agenda', estado: 'on', detalle: 'Google Calendar' }],
+    [300, { t: 'sistema', pieza: 'craft', estado: 'on', detalle: 'Tareas y notas' }],
+    [300, { t: 'sistema', pieza: 'telegram', estado: 'on', detalle: '@AsistenteDemoBot' }],
+    [2500, { t: 'sistema', pieza: 'voz', estado: 'on', detalle: 'whisper en tu Mac' }],
+    [3000, { t: 'sistema', pieza: 'local', estado: 'on', detalle: 'qwen3.5-9b' }],
     [600, { t: 'in', canal: 'telegram', texto: 'Ayúdame a estructurar la presentación de los nuevos casos de uso del producto' }],
     [300, { t: 'ruta', ruta: 'nube', motivo: 'presentación' }],
     [300, { t: 'piensa', cerebro: 'nube' }],
@@ -503,6 +565,8 @@
     estado('Demo con datos inventados', true)
     pintarInfo({ modo: 'híbrido', local: 'qwen3.5-9b', nube: 'gpt-6-luna' })
     for (;;) {
+      for (const p of Object.keys(PIEZAS)) pintarPieza(p, 'off')
+      st.piezas = {}; st.lista = false
       for (const [espera, e] of GUION) { await sleep(espera); encolar({ ...e, ts: Date.now() }) }
       while (cola.length || ocupado) await sleep(500)
       await sleep(4000)
@@ -529,6 +593,8 @@
     pintarInfo(info)
     estado('En vivo desde tu Mac', true)
     $('botonDemo').hidden = true
+    for (const [pieza, v] of Object.entries(info.sistema ?? {})) pintarPieza(pieza, v.estado, v.detalle)
+    st.lista = todoEncendido()
     $('mensajes').replaceChildren()
     for (const e of info.historial) {
       if (e.t === 'in' && e.canal === 'telegram') chat('yo', e.texto, e.ts)

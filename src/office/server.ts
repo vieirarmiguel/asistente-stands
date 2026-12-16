@@ -11,7 +11,7 @@ import { office, type StampedEvent } from './bus'
 
 const PAGE = fileURLToPath(new URL('./office.html', import.meta.url))
 
-export function startOfficeServer(opts: { port: number; info: { modo: string; local?: string; nube?: string } }) {
+export function startOfficeServer(opts: { port: number; info: { modo: string; local?: string; nube?: string; demo?: boolean } }) {
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
 
@@ -28,7 +28,7 @@ export function startOfficeServer(opts: { port: number; info: { modo: string; lo
         connection: 'keep-alive',
       })
       const send = (name: string, data: unknown) => res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`)
-      send('hola', { ...opts.info, historial: office.recent() })
+      send('hola', { ...opts.info, historial: office.recent(), sistema: office.system() })
       const onEvent = (e: StampedEvent) => send('evento', e)
       office.on('event', onEvent)
       const ping = setInterval(() => res.write(': ping\n\n'), 20_000)

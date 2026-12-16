@@ -172,7 +172,19 @@ Es el mismo agente, con las mismas tools y guardrails; solo cambian los datos (`
 
 ## La oficina (verlo trabajar en vivo)
 
-Mientras el bot corre, abre **http://127.0.0.1:4321**. Un personaje recorre la oficina según lo que el asistente hace de verdad:
+### Encenderla con un clic
+
+```bash
+pnpm instalar-app   # una vez: crea ~/Applications/Oficina.app
+```
+
+Abre **Oficina** desde Spotlight o el Dock: arranca el asistente, abre la oficina en el navegador y luego enciende LM Studio (con el modelo) y whisper. En la oficina ves cómo se enciende cada pieza: la puerta (Telegram), la agenda, Craft, la memoria, tu Mac y la voz. Cuando todo está listo, el personaje te lo dice. Si ya estaba encendido, solo abre la oficina. Para apagar todo, Ctrl+C o cierra la ventana de Terminal (`STOP_LMSTUDIO_ON_EXIT=1` además descarga el modelo y libera RAM).
+
+La página solo **muestra** el estado (un vigía pregunta cada 3 s a LM Studio y whisper); no tiene botones que enciendan nada, así que ninguna web que visites puede arrancar procesos en tu Mac.
+
+### Qué se ve
+
+Mientras el bot corre, abre **http://127.0.0.1:4321** (`pnpm local` la abre sola; `OPEN_OFFICE=0` lo evita). Un personaje recorre la oficina según lo que el asistente hace de verdad:
 
 - **Recepción**: llega tu mensaje de Telegram o nota de voz (y lo que entendió).
 - **¿Dónde lo hago?**: el router decide. Ligero va al **escritorio de tu Mac** (modelo local, gratis); pesado va al **escritorio de la nube**.
