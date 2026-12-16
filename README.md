@@ -184,7 +184,7 @@ Es el mismo agente, con las mismas tools y guardrails; solo cambian los datos (`
 pnpm instalar-app   # una vez: crea ~/Applications/Oficina.app
 ```
 
-Abre **Oficina** desde Spotlight o el Dock: arranca el asistente, abre la oficina en el navegador y luego enciende LM Studio (con el modelo) y whisper. En la oficina ves cómo se enciende cada pieza: la puerta (Telegram), la agenda, Craft, la memoria, tu Mac y la voz. Cuando todo está listo, el personaje te lo dice. Si ya estaba encendido, solo abre la oficina. Para apagar todo, Ctrl+C o cierra la ventana de Terminal (`STOP_LMSTUDIO_ON_EXIT=1` además descarga el modelo y libera RAM).
+Abre **Oficina** desde Spotlight o el Dock: arranca el asistente, abre la oficina en el navegador y luego enciende LM Studio (con el modelo) y whisper. En la oficina ves cómo se enciende cada pieza: la puerta (Telegram), la agenda, Craft, la memoria, tu Mac y la voz. Cuando todo está listo, el personaje te lo dice. Si ya estaba encendido, solo abre la oficina. Para apagar todo, Ctrl+C o cierra la ventana de Terminal: se apagan el asistente y whisper, y el modelo del asistente se descarga de LM Studio para liberar la RAM (`KEEP_MODEL_LOADED=1` lo deja cargado; `STOP_LMSTUDIO_ON_EXIT=1` además apaga el servidor de LM Studio).
 
 La página solo **muestra** el estado (un vigía pregunta cada 3 s a LM Studio y whisper); no tiene botones que enciendan nada, así que ninguna web que visites puede arrancar procesos en tu Mac.
 

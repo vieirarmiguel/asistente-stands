@@ -55,9 +55,16 @@ cleanup() {
   echo "Apagando…"
   if [[ -n "$BOT_PID" ]]; then kill -TERM "$BOT_PID" 2>/dev/null && wait "$BOT_PID" 2>/dev/null; ok "asistente apagado"; fi
   if [[ -n "$WHISPER_PID" ]]; then kill "$WHISPER_PID" 2>/dev/null && ok "whisper apagado"; fi
-  if [[ "$AI_MODE" != "nube" && "$(env_get STOP_LMSTUDIO_ON_EXIT 0)" == "1" ]]; then
-    lms unload --all >/dev/null 2>&1
-    lms server stop >/dev/null 2>&1 && ok "LM Studio apagado (memoria liberada)"
+  if [[ "$AI_MODE" != "nube" ]] && command -v lms >/dev/null; then
+    # Por defecto se descarga el modelo del asistente para liberar la RAM (KEEP_MODEL_LOADED=1 lo deja cargado).
+    # Solo ese modelo: si tienes otros cargados en LM Studio, no se tocan.
+    if [[ "$(env_get KEEP_MODEL_LOADED 0)" != "1" ]] && lms ps 2>/dev/null | grep -q -- "$LOCAL_MODEL_ID"; then
+      if lms unload "$LOCAL_MODEL_ID" >/dev/null 2>&1; then ok "modelo $LOCAL_MODEL_ID descargado (RAM liberada)"
+      else warn "no pude descargar $LOCAL_MODEL_ID: quítalo en LM Studio o con 'lms unload --all'"; fi
+    fi
+    if [[ "$(env_get STOP_LMSTUDIO_ON_EXIT 0)" == "1" ]]; then
+      lms server stop >/dev/null 2>&1 && ok "servidor de LM Studio apagado"
+    fi
   fi
 }
 trap cleanup EXIT
