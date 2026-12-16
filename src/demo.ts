@@ -59,5 +59,5 @@ export function createDemo(timeZone: string, now = new Date()) {
     callback: () => DEMO_TASKS,
   })
 
-  return { api, assistantCalendarId, craftRead, profile: DEMO_PROFILE }
+  return { api, assistantCalendarId, craftRead, readTasks: async () => DEMO_TASKS, profile: DEMO_PROFILE }
 }

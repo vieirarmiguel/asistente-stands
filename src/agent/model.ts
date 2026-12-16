@@ -41,6 +41,7 @@ export async function createModel(config: Config, notices?: Notices): Promise<Mo
         timeoutMs: config.LOCAL_TIMEOUT_MS,
         cooldownMs: config.LOCAL_COOLDOWN_MS,
         onFallback: (reason) => notices?.push(`☁️ Respondí con la nube: el modelo local ${reason}.`),
+        onForced: () => notices?.push('☁️ Brief preparado en la nube (HYBRID_BRIEF=nube); el chat sigue en local.'),
       })
   }
 }

@@ -6,6 +6,8 @@ export interface FallbackOptions {
   timeoutMs: number
   cooldownMs: number
   onFallback: (reason: string) => void
+  /** Aviso cuando se usa la nube a propósito (p. ej. el brief en híbrido). */
+  onForced?: () => void
   now?: () => number
 }
 
@@ -23,6 +25,17 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 
 export class FallbackModel extends Model<BaseModelConfig> {
   private failedAt = -Infinity
+  private forced = false
+
+  /** Ejecuta un trabajo usando directamente el modelo de respaldo (la nube). */
+  async usingFallback<T>(job: () => Promise<T>): Promise<T> {
+    this.forced = true
+    try {
+      return await job()
+    } finally {
+      this.forced = false
+    }
+  }
 
   constructor(
     readonly primary: Model,
@@ -46,6 +59,11 @@ export class FallbackModel extends Model<BaseModelConfig> {
   }
 
   async *stream(messages: Message[], options?: StreamOptions): AsyncIterable<ModelStreamEvent> {
+    if (this.forced) {
+      this.opts.onForced?.()
+      yield* this.fallback.stream(messages, options)
+      return
+    }
     if (this.now() - this.failedAt < this.opts.cooldownMs) {
       this.opts.onFallback('el modelo local falló hace poco')
       yield* this.fallback.stream(messages, options)

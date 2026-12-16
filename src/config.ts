@@ -19,6 +19,11 @@ const schema = z.object({
   /** En híbrido: tras un fallo del local, cuánto tiempo ir directo a la nube antes de reintentar. */
   LOCAL_COOLDOWN_MS: z.coerce.number().int().min(0).default(5 * 60_000),
 
+  /** En híbrido, dónde corre el brief de la mañana: nube (mejor criterio, segundos) o local. */
+  HYBRID_BRIEF: z.enum(['nube', 'local']).default('nube'),
+  /** Calendarios de ocio (contiene el texto, separado por comas): se marcan como [ocio] para el agente. */
+  LEISURE_CALENDARS: z.string().default('madrid,fútbol,futbol,f1,fórmula,formula,nba,deporte,sport'),
+
   // Formato anterior (sigue funcionando): MODEL_PROVIDER + MODEL_ID. "fake" = demo/tests sin tokens.
   MODEL_PROVIDER: z.enum(['anthropic', 'openai', 'local', 'fake']).optional(),
   MODEL_ID: z.string().optional(),
