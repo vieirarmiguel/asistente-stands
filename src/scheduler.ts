@@ -5,6 +5,7 @@ import cron from 'node-cron'
 import type { Assistant } from './agent/assistant'
 import type { Config } from './config'
 import { log } from './lib/log'
+import { office } from './office/bus'
 
 export function startScheduler(config: Config, assistant: Assistant, send: (text: string) => Promise<void>) {
   const job = (name: string, expr: string, run: () => Promise<string>) => {
@@ -13,6 +14,7 @@ export function startScheduler(config: Config, assistant: Assistant, send: (text
       expr,
       async () => {
         try {
+          office.publish({ t: 'in', canal: 'cron', texto: `Aviso programado: ${name}` })
           await send(await run())
           log.info('cron', `${name} enviado`)
         } catch (err) {

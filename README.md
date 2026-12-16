@@ -88,7 +88,12 @@ muestra el modo y si LM Studio y whisper responden.
 
 Telegram, Google Calendar y Craft son servicios en la nube en cualquier modo: "local" se refiere a la IA.
 
-**Híbrido por tarea** (`HYBRID_BRIEF`, por defecto `nube`): en híbrido, el chat y las acciones van al modelo local y el
+**Ruteo por tarea en híbrido** (`HYBRID_HEAVY`, por defecto `nube`): lo pesado (presentación, investigación, análisis,
+estrategia, propuesta, documento, post de LinkedIn o un mensaje muy largo) va a la nube; lo ligero (agenda,
+recordatorios, preguntas rápidas) se queda gratis en tu Mac. Cada uso de la nube se avisa con ☁️ y su motivo.
+`/nube <pedido>` y `/local <pedido>` lo fuerzan. Las reglas están en `src/agent/router.ts`.
+
+**Brief en híbrido** (`HYBRID_BRIEF`, por defecto `nube`): en híbrido, el chat y las acciones van al modelo local y el
 brief de la mañana a la nube, que tiene mejor criterio y tarda segundos. Con `HYBRID_BRIEF=local`, también el brief es local.
 
 **Velocidad del brief:** el código lee la agenda y las tareas y se las entrega al modelo ya preparadas: una llamada en
@@ -164,6 +169,20 @@ DEMO=1 AI_MODE=local pnpm cli   # 100% local y sin datos reales
 ```
 
 Es el mismo agente, con las mismas tools y guardrails; solo cambian los datos (`src/demo.ts`).
+
+## La oficina (verlo trabajar en vivo)
+
+Mientras el bot corre, abre **http://127.0.0.1:4321**. Un personaje recorre la oficina según lo que el asistente hace de verdad:
+
+- **Recepción**: llega tu mensaje de Telegram o nota de voz (y lo que entendió).
+- **¿Dónde lo hago?**: el router decide. Ligero va al **escritorio de tu Mac** (modelo local, gratis); pesado va al **escritorio de la nube**.
+- **Agenda, Craft, Memoria**: camina a cada una cuando usa sus herramientas y anuncia cada cambio.
+- **Seguridad**: aparece cuando un guardrail frena algo (borrar en Craft, demasiados cambios, una acción que el modelo dijo haber hecho y no hizo).
+- A la derecha, la conversación. Arriba, cuántas tareas hizo gratis en tu Mac y cuántas en la nube.
+
+Seguridad: el servidor escucha **solo en 127.0.0.1** (no es accesible desde tu red ni desde internet), no tiene formularios y todo el texto se pinta como texto, nunca como HTML. `OFFICE_PORT=0` la apaga.
+
+Para grabar el vídeo sin datos reales: `DEMO=1 pnpm local` (o `DEMO=1 pnpm start`) y escríbele al bot. Para ver solo la animación, sin bot: **http://127.0.0.1:4321/?demo=1** (guion con datos inventados).
 
 ## Tests (sin modelo, sin red, sin tokens)
 

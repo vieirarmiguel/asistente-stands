@@ -31,11 +31,19 @@ export async function bootstrap(config: Config) {
   log.info('boot', `IA → ${describeAi(plan)}${plan.mode === 'hibrido' ? ` · brief en ${config.HYBRID_BRIEF}` : ''}`)
 
   // Cómo se hace el brief según el modo de IA
+  const brain = plan.mode === 'nube' ? ('nube' as const) : ('local' as const)
   const briefLocal = plan.mode === 'local' || (plan.mode === 'hibrido' && config.HYBRID_BRIEF === 'local')
   const briefFormat = briefLocal ? ('json' as const) : ('structured' as const)
+  const useCloud =
+    model instanceof FallbackModel && config.HYBRID_HEAVY === 'nube'
+      ? <T>(job: () => Promise<T>) => model.usingFallback(job)
+      : undefined
   const routeBrief =
     model instanceof FallbackModel && config.HYBRID_BRIEF === 'nube'
-      ? <T>(job: () => Promise<T>) => model.usingFallback(job)
+      ? <T,>(job: () => Promise<T>) => {
+          notices.push('☁️ Brief preparado en la nube (HYBRID_BRIEF=nube); el chat sigue en local.')
+          return model.usingFallback(job)
+        }
       : undefined
 
   if (config.DEMO) {
@@ -52,9 +60,11 @@ export async function bootstrap(config: Config) {
       readTasks: demo.readTasks,
       briefFormat,
       routeBrief,
+      useCloud,
+      brain,
     })
     log.info('boot', 'MODO DEMO: datos ficticios')
-    return { assistant, craft: null, notices }
+    return { assistant, craft: null, notices, plan }
   }
 
   const google = createGoogleCalendar(config)
@@ -76,8 +86,10 @@ export async function bootstrap(config: Config) {
     readTasks: craft ? craftTasksReader(craft) : undefined,
     briefFormat,
     routeBrief,
+    useCloud,
+    brain,
   })
 
   log.info('boot', 'asistente listo', { calendario: Boolean(google), craft: Boolean(craft) })
-  return { assistant, craft, notices }
+  return { assistant, craft, notices, plan }
 }

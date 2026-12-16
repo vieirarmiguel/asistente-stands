@@ -72,15 +72,18 @@ export interface VoiceDeps {
   download: () => Promise<Buffer>
   transcribe: Transcriber
   chat: (text: string) => Promise<string>
+  /** Para la oficina: qué se entendió. */
+  onTranscribed?: (texto: string) => void
 }
 
 /** Devuelve lo que se le responde al usuario: lo que se entendió + la respuesta del asistente. */
-export async function handleVoice({ duration, download, transcribe, chat }: VoiceDeps): Promise<string> {
+export async function handleVoice({ duration, download, transcribe, chat, onTranscribed }: VoiceDeps): Promise<string> {
   if (duration > MAX_VOICE_SECONDS) {
     return `La nota dura ${duration} s; el máximo es ${MAX_VOICE_SECONDS} s. Pártela en dos, por favor.`
   }
   const texto = (await transcribe(await download(), 'nota.ogg')).trim()
   if (!texto) return 'No entendí el audio. ¿Me lo repites o me lo escribes?'
+  onTranscribed?.(texto)
   // Se muestra lo que entendió: si la transcripción falla, lo ves antes de que actúe sobre algo raro.
   return `🎙️ "${texto}"\n\n${await chat(texto)}`
 }

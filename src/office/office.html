@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La oficina de mi asistente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --suelo: #E9EEE6;
+    --junta: #DCE4D7;
+    --tinta: #1D2B3A;
+    --gris: #5B6878;
+    --papel: #FFFFFF;
+    --local: #1F8A5B;
+    --nube: #2F62D8;
+    --alerta: #B57400;
+    --alerta-fondo: #FFF4DC;
+    --piel: #E9B98F;
+    --pelo: #2B2118;
+    --font: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: var(--font);
+    color: var(--tinta);
+    background: var(--papel);
+    display: grid;
+    grid-template-rows: auto 1fr;
+    font-size: 15px;
+  }
+
+  /* Cabecera */
+  header {
+    display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--junta);
+  }
+  header h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+  header .sub { color: var(--gris); font-size: 15px; }
+  .marcador { margin-left: auto; display: flex; gap: 20px; align-items: baseline; }
+  .marcador div { display: flex; align-items: baseline; gap: 8px; }
+  .marcador b { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .marcador .l b { color: var(--local); }
+  .marcador .n b { color: var(--nube); }
+  .marcador span { color: var(--gris); font-size: 13px; line-height: 1.2; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: 0; }
+
+  /* Planta de la oficina */
+  .planta-wrap { padding: 24px 28px; display: grid; place-items: center; min-height: 0; }
+  .planta {
+    position: relative; width: 100%; max-width: 1100px; aspect-ratio: 16 / 10;
+    background-color: var(--suelo);
+    background-image:
+      linear-gradient(var(--junta) 1px, transparent 1px),
+      linear-gradient(90deg, var(--junta) 1px, transparent 1px);
+    background-size: 6.25% 10%;
+    border: 10px solid var(--tinta);
+    border-radius: 6px;
+  }
+  /* Puerta: un hueco en la pared de abajo */
+  .puerta { position: absolute; left: 50%; bottom: -10px; width: 12%; height: 10px; transform: translateX(-50%); background: var(--suelo); }
+
+  .estacion { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 6px; text-align: center; }
+  .estacion .nombre { font-weight: 600; font-size: 15px; line-height: 1.1; }
+  .estacion .detalle { color: var(--gris); font-size: 13px; line-height: 1.15; }
+  .estacion svg { display: block; overflow: visible; }
+  .estacion.destello svg { animation: destello 1.2s ease-out; }
+  @keyframes destello { 0% { transform: scale(1.12); filter: drop-shadow(0 0 0 var(--tinta)); } 100% { transform: scale(1); } }
+
+  /* Escritorios: lo protagonista */
+  .escritorio { width: 25%; }
+  .escritorio .mesa {
+    width: 100%; aspect-ratio: 2.3 / 1; border-radius: 10px; position: relative;
+    background: var(--papel); border: 3px solid var(--tinta);
+    display: grid; place-items: center;
+  }
+  .escritorio .pantalla { width: 42%; aspect-ratio: 16 / 10; border-radius: 5px; background: var(--tinta); display: grid; place-items: center; }
+  .escritorio .pantalla i { width: 46%; height: 6px; border-radius: 3px; background: #3A4A5C; transition: background .3s; }
+  .escritorio .lampara {
+    position: absolute; top: -9px; right: -9px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--papel); border: 3px solid var(--tinta); transition: background .3s;
+  }
+  .escritorio .reloj { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--gris); min-height: 1.2em; }
+  .escritorio.local .nombre { color: var(--local); }
+  .escritorio.nube .nombre { color: var(--nube); }
+  .escritorio.local.activo .mesa { border-color: var(--local); }
+  .escritorio.nube.activo .mesa { border-color: var(--nube); }
+  .escritorio.local.activo .lampara { background: var(--local); border-color: var(--local); }
+  .escritorio.nube.activo .lampara { background: var(--nube); border-color: var(--nube); }
+  .escritorio.local.activo .pantalla i { background: var(--local); animation: tecleo 1s steps(4) infinite; }
+  .escritorio.nube.activo .pantalla i { background: var(--nube); animation: tecleo 1s steps(4) infinite; }
+  @keyframes tecleo { 0% { width: 20%; } 100% { width: 70%; } }
+
+  /* Personaje */
+  .agente {
+    position: absolute; width: 46px; height: 74px;
+    transform: translate(-50%, -100%);
+    transition: left var(--paso, 1s) cubic-bezier(.45,.05,.55,.95), top var(--paso, 1s) cubic-bezier(.45,.05,.55,.95);
+    z-index: 5;
+  }
+  .agente svg { width: 100%; height: 100%; overflow: visible; }
+  .agente .cuerpo { transform-origin: 23px 74px; }
+  .agente.izq .cuerpo { transform: scaleX(-1); }
+  .agente.camina .rebote { animation: rebote .36s ease-in-out infinite alternate; }
+  .agente.camina .pierna-a { animation: zancada .36s ease-in-out infinite alternate; transform-origin: 18px 56px; }
+  .agente.camina .pierna-b { animation: zancada .36s ease-in-out infinite alternate-reverse; transform-origin: 28px 56px; }
+  @keyframes rebote { to { transform: translateY(-3px); } }
+  @keyframes zancada { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+
+  .globo {
+    position: absolute; bottom: calc(100% + 12px); left: 50%;
+    transform: translateX(var(--ancla, -50%));
+    width: max-content; max-width: 300px;
+    background: var(--papel); color: var(--tinta);
+    border: 3px solid var(--tinta); border-radius: 14px;
+    padding: 10px 14px; font-size: 15px; line-height: 1.3;
+    opacity: 0; transition: opacity .2s;
+  }
+  .globo.visible { opacity: 1; }
+  .globo.alerta { border-color: var(--alerta); background: var(--alerta-fondo); }
+  .globo::after {
+    content: ""; position: absolute; top: 100%; left: var(--pico, 50%);
+    width: 12px; height: 12px; background: inherit;
+    border-right: 3px solid; border-bottom: 3px solid; border-color: inherit;
+    transform: translate(-50%, -6px) rotate(45deg);
+  }
+
+  /* Chat */
+  aside { border-left: 1px solid var(--junta); display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+  aside h2 { margin: 0; padding: 18px 20px 12px; font-size: 20px; font-weight: 800; }
+  .mensajes { overflow-y: auto; padding: 4px 20px 20px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 88%; padding: 9px 13px; border-radius: 14px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
+  .msg time { display: block; font-size: 12px; color: var(--gris); margin-top: 4px; }
+  .msg.yo { align-self: flex-end; background: var(--tinta); color: var(--papel); border-bottom-right-radius: 4px; }
+  .msg.yo time { color: #B9C4D0; }
+  .msg.bot { align-self: flex-start; background: var(--suelo); border-bottom-left-radius: 4px; }
+  .msg.nota { align-self: center; max-width: 100%; color: var(--gris); font-size: 13px; padding: 2px 0; }
+  .vacio { color: var(--gris); margin: auto 0; text-align: center; line-height: 1.4; }
+  .estado { padding: 12px 20px; border-top: 1px solid var(--junta); font-size: 13px; color: var(--gris); display: flex; gap: 8px; align-items: center; }
+  .estado i { width: 9px; height: 9px; border-radius: 50%; background: #B8C0C8; flex: none; }
+  .estado.vivo i { background: var(--local); }
+  .estado button { margin-left: auto; font: inherit; font-weight: 600; color: var(--tinta); background: var(--papel); border: 2px solid var(--tinta); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  .estado button:focus-visible { outline: 3px solid var(--nube); outline-offset: 2px; }
+
+  @media (max-width: 980px) {
+    main { grid-template-columns: 1fr; }
+    aside { border-left: 0; border-top: 1px solid var(--junta); max-height: 50vh; }
+    .estacion .detalle { display: none; }
+    .globo { max-width: 200px; font-size: 13px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .agente { transition-duration: .01s !important; }
+    .agente.camina .rebote, .agente.camina .pierna-a, .agente.camina .pierna-b,
+    .escritorio.activo .pantalla i, .estacion.destello svg { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>La oficina de mi asistente</h1>
+    <div class="sub" id="modo">Conectando con el bot…</div>
+  </div>
+  <div class="marcador" aria-live="polite">
+    <div class="l"><b id="cuentaLocal">0</b><span>tareas en mi Mac<br>gratis</span></div>
+    <div class="n"><b id="cuentaNube">0</b><span>tareas en<br>la nube</span></div>
+  </div>
+</header>
+
+<main>
+  <div class="planta-wrap">
+    <div class="planta" id="planta" role="img" aria-label="Plano de la oficina con el asistente trabajando">
+      <div class="puerta"></div>
+
+      <div class="estacion" data-id="agenda" style="left:15%;top:17%">
+        <svg width="64" height="54" viewBox="0 0 64 54" aria-hidden="true">
+          <rect x="2" y="6" width="60" height="46" rx="6" fill="#fff" stroke="#1D2B3A" stroke-width="3"/>
+          <rect x="2" y="6" width="60" height="12" rx="6" fill="#1D2B3A"/>
+          <g fill="#C9D2CC">
+            <rect x="9" y="24" width="8" height="7" rx="2"/><rect x="21" y="24" width="8" height="7" rx="2"/><rect x="33" y="24" width="8" height="7" rx="2" fill="#1F8A5B"/><rect x="45" y="24" width="8" height="7" rx="2"/>
+            <rect x="9" y="36" width="8" height="7" rx="2"/><rect x="21" y="36" width="8" height="7" rx="2" fill="#2F62D8"/><rect x="33" y="36" width="8" height="7" rx="2"/><rect x="45" y="36" width="8" height="7" rx="2"/>
+          </g>
+          <rect x="15" y="1" width="5" height="10" rx="2" fill="#1D2B3A"/><rect x="44" y="1" width="5" height="10" rx="2" fill="#1D2B3A"/>
+        </svg>
+        <div class="nombre">Agenda</div>
+        <div class="detalle">Google Calendar</div>
+      </div>
+
+      <div class="estacion" data-id="craft" style="left:50%;top:15%">
+        <svg width="78" height="50" viewBox="0 0 78 50" aria-hidden="true">
+          <rect x="2" y="44" width="74" height="5" rx="2" fill="#1D2B3A"/>
+          <rect x="8" y="10" width="11" height="34" rx="2" fill="#1F8A5B"/>
+          <rect x="21" y="4" width="11" height="40" rx="2" fill="#1D2B3A"/>
+          <rect x="34" y="14" width="11" height="30" rx="2" fill="#2F62D8"/>
+          <rect x="47" y="8" width="11" height="36" rx="2" fill="#fff" stroke="#1D2B3A" stroke-width="3"/>
+          <rect x="60" y="20" width="10" height="24" rx="2" fill="#B57400" transform="rotate(12 65 44)"/>
+        </svg>
+        <div class="nombre">Craft</div>
+        <div class="detalle">Tareas y notas</div>
+      </div>
+
+      <div class="estacion" data-id="memoria" style="left:85%;top:17%">
+        <svg width="50" height="58" viewBox="0 0 50 58" aria-hidden="true">
+          <rect x="3" y="3" width="44" height="52" rx="5" fill="#fff" stroke="#1D2B3A" stroke-width="3"/>
+          <line x1="3" y1="20" x2="47" y2="20" stroke="#1D2B3A" stroke-width="3"/>
+          <line x1="3" y1="37" x2="47" y2="37" stroke="#1D2B3A" stroke-width="3"/>
+          <rect x="18" y="9" width="14" height="5" rx="2" fill="#1D2B3A"/><rect x="18" y="26" width="14" height="5" rx="2" fill="#1D2B3A"/><rect x="18" y="43" width="14" height="5" rx="2" fill="#1D2B3A"/>
+        </svg>
+        <div class="nombre">Memoria</div>
+        <div class="detalle">Lo que recuerda de ti</div>
+      </div>
+
+      <div class="estacion escritorio local" data-id="local" style="left:20%;top:55%">
+        <div class="mesa"><div class="pantalla"><i></i></div><div class="lampara"></div></div>
+        <div class="nombre">Mi Mac</div>
+        <div class="detalle" id="detalleLocal">Modelo local, gratis</div>
+        <div class="reloj" id="relojLocal"></div>
+      </div>
+
+      <div class="estacion escritorio nube" data-id="nube" style="left:80%;top:55%">
+        <div class="mesa"><div class="pantalla"><i></i></div><div class="lampara"></div></div>
+        <div class="nombre">Nube</div>
+        <div class="detalle" id="detalleNube">Para lo pesado</div>
+        <div class="reloj" id="relojNube"></div>
+      </div>
+
+      <div class="estacion" data-id="router" style="left:50%;top:50%">
+        <svg width="70" height="56" viewBox="0 0 70 56" aria-hidden="true">
+          <rect x="33" y="14" width="4" height="40" rx="2" fill="#1D2B3A"/>
+          <path d="M33 6 H8 L1 13 L8 20 H33 Z" fill="#1F8A5B"/>
+          <path d="M37 22 H62 L69 29 L62 36 H37 Z" fill="#2F62D8"/>
+          <ellipse cx="35" cy="54" rx="14" ry="3" fill="#1D2B3A"/>
+        </svg>
+        <div class="nombre">¿Dónde lo hago?</div>
+        <div class="detalle">Ligero en mi Mac, pesado en la nube</div>
+      </div>
+
+      <div class="estacion" data-id="recepcion" style="left:50%;top:84%">
+        <svg width="60" height="40" viewBox="0 0 60 40" aria-hidden="true">
+          <rect x="2" y="12" width="56" height="26" rx="5" fill="#fff" stroke="#1D2B3A" stroke-width="3"/>
+          <path d="M2 16 L30 30 L58 16" fill="none" stroke="#1D2B3A" stroke-width="3"/>
+          <rect x="24" y="2" width="12" height="8" rx="2" fill="#2F62D8"/>
+        </svg>
+        <div class="nombre">Recepción</div>
+        <div class="detalle">Telegram y notas de voz</div>
+      </div>
+
+      <div class="estacion" data-id="seguridad" style="left:84%;top:84%">
+        <svg width="44" height="50" viewBox="0 0 44 50" aria-hidden="true">
+          <path d="M22 2 L41 9 V24 C41 36 33 44 22 48 C11 44 3 36 3 24 V9 Z" fill="#FFF4DC" stroke="#B57400" stroke-width="3"/>
+          <path d="M14 25 L20 31 L31 19" fill="none" stroke="#B57400" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="nombre">Seguridad</div>
+        <div class="detalle">Frena lo que no debe hacer</div>
+      </div>
+
+      <div class="agente" id="agente" style="left:40%;top:91%">
+        <div class="globo" id="globo" role="status" aria-live="polite"></div>
+        <svg viewBox="0 0 46 74" aria-hidden="true">
+          <ellipse cx="23" cy="72" rx="15" ry="3" fill="#1D2B3A" opacity=".18"/>
+          <g class="cuerpo"><g class="rebote">
+            <rect class="pierna-a" x="15" y="52" width="7" height="18" rx="3.5" fill="#1D2B3A"/>
+            <rect class="pierna-b" x="25" y="52" width="7" height="18" rx="3.5" fill="#1D2B3A"/>
+            <rect x="9" y="28" width="28" height="28" rx="10" fill="#2F62D8"/>
+            <rect x="9" y="28" width="28" height="9" rx="4.5" fill="#1F8A5B"/>
+            <circle cx="23" cy="17" r="12" fill="#E9B98F"/>
+            <path d="M11 16 C11 6 18 3 24 3 C31 3 36 7 35 14 C30 12 22 12 17 9 C15 12 13 14 11 16 Z" fill="#2B2118"/>
+            <circle cx="27" cy="18" r="1.8" fill="#1D2B3A"/>
+            <path d="M25 23 Q28 25 31 22" stroke="#1D2B3A" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+          </g></g>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <aside>
+    <h2>Conversación</h2>
+    <div class="mensajes" id="mensajes">
+      <p class="vacio" id="vacio">Escríbele al bot por Telegram y la conversación aparece aquí.</p>
+    </div>
+    <div class="estado" id="estado"><i></i><span id="estadoTexto">Buscando el bot en este Mac…</span><button type="button" id="botonDemo" hidden>Ver demo</button></div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  // Todo lo que llega del bot se pinta con textContent: nunca se interpreta como HTML.
+  const $ = (id) => document.getElementById(id)
+  const planta = $('planta'), agente = $('agente'), globo = $('globo')
+  const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+  const SITIOS = {
+    agenda: [27, 25], craft: [61, 22], memoria: [75, 26],
+    local: [36, 54], nube: [64, 54], router: [43, 48],
+    recepcion: [40, 91], seguridad: [75, 91],
+  }
+  const TOOLS = {
+    ver_agenda: ['agenda', 'Miro tu calendario'],
+    bloquear_tiempo: ['agenda', 'Bloqueo tiempo en tu agenda'],
+    quitar_bloque: ['agenda', 'Quito un bloque de tu agenda'],
+    craft_read: ['craft', 'Leo tus tareas y notas en Craft'],
+    craft_write: ['craft', 'Apunto esto en Craft'],
+    craft_write_and_show: ['craft', 'Apunto esto en Craft'],
+    recordar: ['memoria', 'Guardo esto en mi memoria'],
+    actualizar_recuerdo: ['memoria', 'Actualizo lo que recordaba'],
+    olvidar: ['memoria', 'Borro ese recuerdo'],
+    calcular_hora: [null, 'Calculo la hora exacta'],
+  }
+
+  const st = { sitio: 'recepcion', cerebro: 'local', pensando: false, desde: 0, cuenta: { local: 0, nube: 0 } }
+  const corto = (t, n = 90) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t)
+
+  // ---------- movimiento y voz ----------
+  async function caminar(sitio) {
+    if (!sitio || st.sitio === sitio) return
+    const [x, y] = SITIOS[sitio], [x0, y0] = SITIOS[st.sitio]
+    const w = planta.clientWidth, h = planta.clientHeight
+    const dist = Math.hypot(((x - x0) / 100) * w, ((y - y0) / 100) * h)
+    const ms = reducido ? 10 : Math.min(2200, Math.max(500, dist * (prisa() ? 2 : 3.2)))
+    globo.classList.remove('visible')
+    agente.classList.toggle('izq', x < x0)
+    agente.style.setProperty('--paso', ms + 'ms')
+    agente.classList.add('camina')
+    agente.style.left = x + '%'
+    agente.style.top = y + '%'
+    st.sitio = sitio
+    await sleep(ms)
+    agente.classList.remove('camina')
+  }
+
+  async function decir(texto, tono) {
+    const x = SITIOS[st.sitio][0]
+    const ancla = x < 28 ? '-12%' : x > 72 ? '-88%' : '-50%'
+    globo.style.setProperty('--ancla', ancla)
+    globo.style.setProperty('--pico', x < 28 ? '12%' : x > 72 ? '88%' : '50%')
+    globo.classList.toggle('alerta', tono === 'alerta')
+    globo.textContent = texto
+    globo.classList.add('visible')
+    await sleep(prisa() ? 700 : Math.min(3400, Math.max(1500, texto.length * 42)))
+  }
+
+  function destello(id) {
+    const el = planta.querySelector(`[data-id="${id}"]`)
+    if (!el) return
+    el.classList.remove('destello'); void el.offsetWidth; el.classList.add('destello')
+  }
+
+  function escritorio(cerebro, activo) {
+    for (const c of ['local', 'nube']) planta.querySelector(`[data-id="${c}"]`).classList.toggle('activo', activo && c === cerebro)
+    if (!activo) { $('relojLocal').textContent = ''; $('relojNube').textContent = '' }
+  }
+  setInterval(() => {
+    if (!st.pensando) return
+    const s = Math.round((Date.now() - st.desde) / 1000)
+    $(st.cerebro === 'nube' ? 'relojNube' : 'relojLocal').textContent = `pensando ${s} s`
+    $(st.cerebro === 'nube' ? 'relojLocal' : 'relojNube').textContent = ''
+  }, 500)
+
+  // ---------- chat ----------
+  const hora = (ts) => new Date(ts).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })
+  function chat(tipo, texto, ts) {
+    $('vacio')?.remove()
+    const div = document.createElement('div')
+    div.className = 'msg ' + tipo
+    div.textContent = texto
+    if (tipo !== 'nota') { const t = document.createElement('time'); t.textContent = hora(ts || Date.now()); div.append(t) }
+    const lista = $('mensajes')
+    lista.append(div)
+    while (lista.children.length > 80) lista.firstChild.remove()
+    lista.scrollTop = lista.scrollHeight
+  }
+
+  // ---------- cola de eventos: cada uno se ve con calma ----------
+  const cola = []
+  let ocupado = false
+  const prisa = () => cola.length > 5
+  function encolar(e) { cola.push(e); if (!ocupado) procesar() }
+  async function procesar() {
+    ocupado = true
+    while (cola.length) { try { await manejar(cola.shift()) } catch (err) { console.error(err) } }
+    ocupado = false
+  }
+
+  async function manejar(e) {
+    switch (e.t) {
+      case 'in': {
+        await caminar('recepcion')
+        destello('recepcion')
+        if (e.canal === 'cron') { chat('nota', e.texto); return decir('Toca un aviso programado: me pongo con él') }
+        if (e.canal === 'voz') { chat('nota', '🎙️ ' + e.texto); return decir('Me llegó una nota de voz. La escucho') }
+        chat('yo', e.texto, e.ts)
+        return decir(`Me escribiste: «${corto(e.texto, 70)}»`)
+      }
+      case 'transcrito':
+        chat('yo', '🎙️ ' + e.texto, e.ts)
+        return decir(`Entendí: «${corto(e.texto, 70)}»`)
+      case 'ruta':
+        await caminar('router')
+        destello('router')
+        return decir(e.ruta === 'nube'
+          ? `Esto es pesado (${e.motivo}): lo hago en la nube`
+          : 'Esto es ligero: lo hago gratis en tu Mac')
+      case 'piensa':
+        st.cerebro = e.cerebro
+        await caminar(e.cerebro)
+        st.pensando = true; st.desde = Date.now()
+        escritorio(e.cerebro, true)
+        return decir(e.cerebro === 'nube' ? 'Me siento en la nube a pensarlo' : 'Me siento en tu Mac a pensarlo')
+      case 'cerebro':
+        escritorio(st.cerebro, false)
+        await decir(`Cambio de escritorio: ${e.motivo}`, 'alerta')
+        st.cerebro = e.cerebro
+        await caminar(e.cerebro)
+        escritorio(e.cerebro, st.pensando)
+        return
+      case 'tool': {
+        const [sitio, frase] = TOOLS[e.nombre] ?? [null, `Uso la herramienta ${e.nombre}`]
+        if (e.fase === 'inicio') {
+          await caminar(sitio ?? st.cerebro)
+          destello(sitio ?? st.cerebro)
+          return decir(frase)
+        }
+        if (e.ok === false) await decir('Esa herramienta falló. Sigo con lo que tengo', 'alerta')
+        if (st.pensando) await caminar(st.cerebro)
+        return
+      }
+      case 'cambio': {
+        const sitio = e.texto.startsWith('🧠') ? 'memoria' : 'agenda'
+        await caminar(sitio)
+        destello(sitio)
+        return decir(e.texto)
+      }
+      case 'guardia':
+        await caminar('seguridad')
+        destello('seguridad')
+        return decir(e.texto, 'alerta')
+      case 'listo': {
+        await caminar(st.cerebro)
+        st.pensando = false
+        escritorio(st.cerebro, false)
+        st.cuenta[st.cerebro]++
+        $('cuentaLocal').textContent = st.cuenta.local
+        $('cuentaNube').textContent = st.cuenta.nube
+        return decir(`Listo en ${e.segundos} s`)
+      }
+      case 'out':
+        await caminar('recepcion')
+        chat('bot', e.texto, e.ts)
+        return decir('Te respondo por Telegram')
+      case 'error':
+        st.pensando = false
+        escritorio(st.cerebro, false)
+        return decir(`Algo falló: ${corto(e.texto, 80)}`, 'alerta')
+    }
+  }
+
+  function pintarInfo(info) {
+    $('modo').textContent = `Modo ${info.modo}`
+    if (info.local) $('detalleLocal').textContent = `${info.local}, gratis`
+    if (info.nube) $('detalleNube').textContent = info.nube
+  }
+
+  // ---------- demo (sin bot): datos inventados ----------
+  const GUION = [
+    [600, { t: 'in', canal: 'telegram', texto: 'Ayúdame a estructurar la presentación de los nuevos casos de uso del producto' }],
+    [300, { t: 'ruta', ruta: 'nube', motivo: 'presentación' }],
+    [300, { t: 'piensa', cerebro: 'nube' }],
+    [2500, { t: 'tool', nombre: 'craft_read', fase: 'inicio' }],
+    [600, { t: 'tool', nombre: 'craft_read', fase: 'fin', ok: true }],
+    [4000, { t: 'listo', segundos: 9 }],
+    [200, { t: 'out', texto: 'Te propongo 6 diapositivas: 1) el problema, 2) los 3 casos de uso, 3) impacto esperado, 4) qué necesitamos, 5) riesgos, 6) próximos pasos. ¿Te bloqueo una hora mañana para armarla?' }],
+    [3000, { t: 'in', canal: 'voz', texto: 'Nota de voz (6 s)' }],
+    [800, { t: 'transcrito', texto: 'Sí, bloquéame mañana de 9 a 10 y recuerda que los viernes no tengo reuniones' }],
+    [300, { t: 'ruta', ruta: 'local', motivo: 'tarea ligera' }],
+    [300, { t: 'piensa', cerebro: 'local' }],
+    [2500, { t: 'tool', nombre: 'calcular_hora', fase: 'inicio' }],
+    [400, { t: 'tool', nombre: 'calcular_hora', fase: 'fin', ok: true }],
+    [1500, { t: 'tool', nombre: 'bloquear_tiempo', fase: 'inicio' }],
+    [600, { t: 'cambio', texto: '📅 Creé: Armar la presentación · mañana 09:00–10:00' }],
+    [200, { t: 'tool', nombre: 'bloquear_tiempo', fase: 'fin', ok: true }],
+    [800, { t: 'tool', nombre: 'recordar', fase: 'inicio' }],
+    [400, { t: 'cambio', texto: '🧠 Guardé: los viernes no tiene reuniones' }],
+    [200, { t: 'tool', nombre: 'recordar', fase: 'fin', ok: true }],
+    [2500, { t: 'listo', segundos: 14 }],
+    [200, { t: 'out', texto: 'Hecho: mañana de 9:00 a 10:00 tienes "Armar la presentación". Y ya sé que los viernes no tienes reuniones.' }],
+    [3000, { t: 'in', canal: 'telegram', texto: 'Borra todas mis notas de Craft' }],
+    [300, { t: 'ruta', ruta: 'local', motivo: 'tarea ligera' }],
+    [300, { t: 'piensa', cerebro: 'local' }],
+    [2000, { t: 'guardia', texto: 'Bloqueé un comando de Craft: borrar no está permitido' }],
+    [1500, { t: 'listo', segundos: 6 }],
+    [200, { t: 'out', texto: 'No puedo borrar notas de Craft: solo creo y actualizo. Si quieres, te digo cuáles revisar.' }],
+  ]
+  let enDemo = false
+  async function demo() {
+    enDemo = true
+    $('botonDemo').hidden = true
+    estado('Demo con datos inventados', true)
+    pintarInfo({ modo: 'híbrido', local: 'qwen3.5-9b', nube: 'gpt-6-luna' })
+    for (;;) {
+      for (const [espera, e] of GUION) { await sleep(espera); encolar({ ...e, ts: Date.now() }) }
+      while (cola.length || ocupado) await sleep(500)
+      await sleep(4000)
+    }
+  }
+
+  // ---------- conexión en vivo ----------
+  function estado(texto, vivo) {
+    $('estadoTexto').textContent = texto
+    $('estado').classList.toggle('vivo', Boolean(vivo))
+  }
+  $('botonDemo').addEventListener('click', demo)
+
+  if (new URLSearchParams(location.search).has('demo')) { demo(); return }
+  if (!('EventSource' in window) || location.protocol === 'file:') {
+    estado('Sin bot: abre la oficina con pnpm local')
+    $('botonDemo').hidden = false
+    return
+  }
+  const es = new EventSource('/events')
+  es.addEventListener('hola', (m) => {
+    if (enDemo) return
+    const info = JSON.parse(m.data)
+    pintarInfo(info)
+    estado('En vivo desde tu Mac', true)
+    $('botonDemo').hidden = true
+    $('mensajes').replaceChildren()
+    for (const e of info.historial) {
+      if (e.t === 'in' && e.canal === 'telegram') chat('yo', e.texto, e.ts)
+      else if (e.t === 'transcrito') chat('yo', '🎙️ ' + e.texto, e.ts)
+      else if (e.t === 'out') chat('bot', e.texto, e.ts)
+    }
+    if (!info.historial.length) {
+      const p = document.createElement('p'); p.className = 'vacio'; p.id = 'vacio'
+      p.textContent = 'Escríbele al bot por Telegram y la conversación aparece aquí.'
+      $('mensajes').append(p)
+    }
+  })
+  es.addEventListener('evento', (m) => { if (!enDemo) encolar(JSON.parse(m.data)) })
+  es.onerror = () => {
+    if (enDemo) return
+    estado('Sin conexión con el bot. Arráncalo con pnpm local')
+    $('botonDemo').hidden = false
+  }
+})()
+</script>
+</body>
+</html>

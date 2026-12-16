@@ -3,6 +3,7 @@ import type { Model } from '@strands-agents/sdk'
 
 import { resolveAi, type AiPlan, type Notices } from '../ai'
 import type { Config } from '../config'
+import { office } from '../office/bus'
 
 import { ToolChoiceCompatModel } from './compat-model'
 import { FallbackModel } from './fallback-model'
@@ -40,8 +41,11 @@ export async function createModel(config: Config, notices?: Notices): Promise<Mo
       return new FallbackModel(await localModel(plan.local!), await cloudModel(plan.cloud!), {
         timeoutMs: config.LOCAL_TIMEOUT_MS,
         cooldownMs: config.LOCAL_COOLDOWN_MS,
-        onFallback: (reason) => notices?.push(`☁️ Respondí con la nube: el modelo local ${reason}.`),
-        onForced: () => notices?.push('☁️ Brief preparado en la nube (HYBRID_BRIEF=nube); el chat sigue en local.'),
+        onFallback: (reason) => {
+          notices?.push(`☁️ Respondí con la nube: el modelo local ${reason}.`)
+          office.publish({ t: 'cerebro', cerebro: 'nube', motivo: `el modelo local ${reason}` })
+        },
+        // El aviso de cada uso de la nube lo pone quien la pide (brief o ruteo por tarea).
       })
   }
 }

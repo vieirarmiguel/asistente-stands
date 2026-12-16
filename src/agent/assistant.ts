@@ -5,6 +5,8 @@ import { Agent, Message, SlidingWindowConversationManager, StructuredOutputError
 
 import type { Notices } from '../ai'
 import type { Config } from '../config'
+import { log } from '../lib/log'
+import { office, type Cerebro } from '../office/bus'
 import { addDays, instantToLocal, localToInstant, todayLocal } from '../lib/time'
 import { inMemory, inMemoryConversation, MemoryStore, type ConversationBackend, type Recuerdo } from '../memory/store'
 
@@ -16,6 +18,7 @@ import { createMemoryTools } from './tools/memory'
 import { createTimeTool, nowLabel, weekdayOf } from './tools/time'
 import { formatAgenda, isLeisure } from './agenda'
 import { claimsAction, HONESTY_WARNING } from './honesty'
+import { routeRequest } from './router'
 
 export interface AssistantDeps {
   config: Config
@@ -40,6 +43,10 @@ export interface AssistantDeps {
   briefFormat?: 'structured' | 'json'
   /** Envuelve la ejecución del brief (p. ej. híbrido: forzar la nube solo para el brief). */
   routeBrief?: <T>(job: () => Promise<T>) => Promise<T>
+  /** Ejecuta un trabajo en la nube (solo en híbrido). Sin esto, el ruteo por tarea está apagado. */
+  useCloud?: <T>(job: () => Promise<T>) => Promise<T>
+  /** Cerebro por defecto (para la oficina): 'local' en local/híbrido, 'nube' en nube. */
+  brain?: Cerebro
   /** Para tests: fija "hoy". */
   now?: () => Date
 }
@@ -65,7 +72,10 @@ export class Assistant {
         ? createCalendarTools({
             now: deps.now,
             leisure: deps.config.LEISURE_CALENDARS,
-            onChange: (c) => this.cambiosAgenda.push(c),
+            onChange: (c) => {
+              this.cambiosAgenda.push(c)
+              office.publish({ t: 'cambio', texto: c })
+            },
             ...deps.calendar,
           }).all
         : []),
@@ -121,16 +131,45 @@ export class Assistant {
   }
 
   /** Ejecuta una invocación, guarda la conversación y añade (por código) los cambios de memoria. */
-  private async run<T>(job: (agent: Agent) => Promise<T>): Promise<{ value: T; memoria: string }> {
+  private async run<T>(job: (agent: Agent) => Promise<T>, cerebro: Cerebro = this.deps.brain ?? 'local'): Promise<{ value: T; memoria: string }> {
     this.memory.cambios = []
     this.cambiosAgenda = []
     const agent = this.conversation()
+    const limite = this.deps.config.INVOCATION_TIMEOUT_MS
+    const inicio = Date.now()
+    let colgado = false
+    let timer: NodeJS.Timeout | undefined
+    log.info('agente', 'pensando…')
+    office.publish({ t: 'piensa', cerebro })
     try {
-      const value = await job(agent)
+      // Vigilante: si el modelo o una herramienta se cuelga, se cancela y el bot no se queda mudo.
+      const value = await Promise.race([
+        job(agent),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            colgado = true
+            agent.cancel()
+            reject(new Error(`no terminé en ${Math.round(limite / 60_000)} min y cancelé el pedido. Inténtalo de nuevo (o revisa /modo)`))
+          }, limite)
+        }),
+      ])
       const avisos = [...this.cambiosAgenda, ...(this.deps.notices?.drain() ?? []), ...this.memory.cambios.map((c) => `🧠 ${c}`)]
+      log.info('agente', `listo en ${Math.round((Date.now() - inicio) / 1000)} s`)
+      office.publish({ t: 'listo', segundos: Math.round((Date.now() - inicio) / 1000) })
       return { value, memoria: avisos.join('\n') }
+    } catch (err) {
+      log.error('agente', 'falló', { error: (err as Error).message, segundos: Math.round((Date.now() - inicio) / 1000) })
+      office.publish({ t: 'error', texto: (err as Error).message })
+      throw err
     } finally {
-      this.history.save(agent.messages.map((m) => m.toJSON()))
+      clearTimeout(timer)
+      if (colgado) {
+        // La invocación colgada puede seguir viva: se descarta este agente y el próximo mensaje usa uno nuevo
+        // (con la conversación guardada hasta el último mensaje bueno).
+        this.chatAgent = undefined
+      } else {
+        this.history.save(agent.messages.map((m) => m.toJSON()))
+      }
     }
   }
 
@@ -152,14 +191,29 @@ export class Assistant {
 
   chat(text: string): Promise<string> {
     return this.serial(async () => {
-      const { value, memoria } = await this.run(async (a) => {
-        const r = await a.invoke(this.stamp(text))
-        return { text: r.toString().trim(), tools: (r.invocationState.toolsUsadas as string[] | undefined) ?? [] }
-      })
+      // Ruteo por tarea (híbrido): lo pesado a la nube, lo ligero en local. /nube y /local lo fuerzan.
+      const decision = routeRequest(text)
+      const enNube = Boolean(this.deps.useCloud) && decision.ruta === 'nube'
+      if (this.deps.useCloud) office.publish({ t: 'ruta', ruta: enNube ? 'nube' : 'local', motivo: decision.motivo })
+      const ejecutar = () =>
+        this.run(
+          async (a) => {
+            const r = await a.invoke(this.stamp(decision.texto))
+            return { text: r.toString().trim(), tools: (r.invocationState.toolsUsadas as string[] | undefined) ?? [] }
+          },
+          enNube ? 'nube' : undefined,
+        )
+      const { value, memoria } = await (enNube ? this.deps.useCloud!(ejecutar) : ejecutar())
+
       // ¿Afirma un cambio que no ocurrió? Cambios reales = agenda (📅/🗑️), memoria (🧠) o escritura en Craft.
       const huboCambios = this.cambiosAgenda.length > 0 || this.memory.cambios.length > 0 || value.tools.includes('craft_write')
-      const aviso = !huboCambios && claimsAction(value.text) ? `\n\n${HONESTY_WARNING}` : ''
-      return Assistant.withMemory(value.text + aviso, memoria)
+      const mintio = !huboCambios && claimsAction(value.text)
+      if (mintio) office.publish({ t: 'guardia', texto: 'Dijo que hizo un cambio que no ocurrió: te aviso' })
+      const avisos = [
+        enNube ? `☁️ Usé la nube: ${decision.motivo}. (Escribe /local delante para hacerlo en tu Mac.)` : '',
+        mintio ? HONESTY_WARNING : '',
+      ].filter(Boolean)
+      return Assistant.withMemory([value.text, ...avisos].join('\n\n'), memoria)
     })
   }
 
@@ -236,7 +290,7 @@ export class Assistant {
             }
           }
           return { brief: brief as Brief | null, texto, toolsUsadas }
-        })
+        }, this.deps.routeBrief ? 'nube' : undefined)
 
       const { value, memoria } = await (this.deps.routeBrief ? this.deps.routeBrief(ejecutar) : ejecutar())
 
@@ -253,6 +307,7 @@ export class Assistant {
 
       const ocupado = deHoy.filter((e) => !e.todoElDia).map((e) => ({ inicio: e.inicio, fin: e.fin }))
       const { brief, descartados } = cleanSuggestions(conAgenda, { ahora, ocupado })
+      if (descartados) office.publish({ t: 'guardia', texto: `Descarté ${descartados} bloque(s) imposibles del brief` })
       const nota = descartados ? `\n\n🛡️ Descarté ${descartados} bloque(s) propuesto(s): ya pasaron o chocaban con tu agenda.` : ''
       return { brief, text: Assistant.withMemory(renderBrief(brief) + nota, memoria), toolsUsadas: value.toolsUsadas }
     })

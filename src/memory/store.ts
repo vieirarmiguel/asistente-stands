@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto'
 import type { MessageData } from '@strands-agents/sdk'
 
 import { SecureJsonFile } from '../lib/secure-store'
+import { office } from '../office/bus'
 
 export const TEMAS = ['persona', 'proyecto', 'preferencia', 'rutina', 'trabajo', 'otro'] as const
 export type Tema = (typeof TEMAS)[number]
@@ -63,6 +64,7 @@ export class MemoryStore {
     this.recuerdos.push(r)
     this.backend.save(this.recuerdos)
     this.cambios.push(`Guardé: ${t} (${r.id})`)
+    office.publish({ t: 'cambio', texto: `🧠 ${`Guardé: ${t} (${r.id})`}` })
     return r
   }
 
@@ -73,6 +75,7 @@ export class MemoryStore {
     r.actualizado = this.now().toISOString()
     this.backend.save(this.recuerdos)
     this.cambios.push(`Actualicé: ${r.texto} (${id})`)
+    office.publish({ t: 'cambio', texto: `🧠 ${`Actualicé: ${r.texto} (${id})`}` })
     return r
   }
 
@@ -83,6 +86,7 @@ export class MemoryStore {
     if (this.recuerdos.length === antes) return false
     this.backend.save(this.recuerdos)
     this.cambios.push(`Olvidé: ${borrado?.texto} (${id})`)
+    office.publish({ t: 'cambio', texto: `🧠 ${`Olvidé: ${borrado?.texto} (${id})`}` })
     return true
   }
 
