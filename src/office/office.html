@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="oficina-token" content="__OFICINA_TOKEN__">
 <title>La oficina de mi asistente</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -134,7 +135,24 @@
   }
 
   /* Chat */
-  aside { border-left: 1px solid var(--junta); display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+  aside { border-left: 1px solid var(--junta); display: grid; grid-template-rows: auto 1fr auto auto; min-height: 0; }
+  .escribir { padding: 12px 20px 14px; border-top: 1px solid var(--junta); display: grid; gap: 8px; }
+  .escribir[hidden] { display: none; }
+  .escribir .fila { display: flex; gap: 8px; align-items: flex-end; }
+  .escribir textarea {
+    flex: 1; resize: none; font: inherit; font-size: 15px; line-height: 1.35; color: var(--tinta);
+    border: 2px solid var(--tinta); border-radius: 12px; padding: 9px 12px; min-height: 44px; max-height: 140px;
+    background: var(--papel);
+  }
+  .escribir textarea::placeholder { color: var(--gris); }
+  .escribir textarea:focus-visible, .escribir button:focus-visible { outline: 3px solid var(--nube); outline-offset: 2px; }
+  .escribir button {
+    font: inherit; font-weight: 600; font-size: 15px; color: var(--papel); background: var(--tinta);
+    border: 0; border-radius: 12px; padding: 0 16px; height: 44px; cursor: pointer;
+  }
+  .escribir button:disabled { opacity: .45; cursor: default; }
+  .escribir .ayuda { font-size: 13px; color: var(--gris); line-height: 1.3; }
+  .escribir .ayuda.error { color: #A33A1F; }
   aside h2 { margin: 0; padding: 18px 20px 12px; font-size: 20px; font-weight: 800; }
   .mensajes { overflow-y: auto; padding: 4px 20px 20px; display: flex; flex-direction: column; gap: 10px; }
   .msg { max-width: 88%; padding: 9px 13px; border-radius: 14px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
@@ -150,6 +168,7 @@
   .estado button { margin-left: auto; font: inherit; font-weight: 600; color: var(--tinta); background: var(--papel); border: 2px solid var(--tinta); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
   .estado button:focus-visible { outline: 3px solid var(--nube); outline-offset: 2px; }
 
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   @media (max-width: 980px) {
     main { grid-template-columns: 1fr; }
     aside { border-left: 0; border-top: 1px solid var(--junta); max-height: 50vh; }
@@ -298,6 +317,14 @@
     <div class="mensajes" id="mensajes">
       <p class="vacio" id="vacio">Escríbele al bot por Telegram y la conversación aparece aquí.</p>
     </div>
+    <form class="escribir" id="escribir" hidden>
+      <div class="fila">
+        <label for="texto" class="sr">Mensaje para el asistente</label>
+        <textarea id="texto" rows="1" maxlength="4000" placeholder="Escríbele al asistente…"></textarea>
+        <button type="submit" id="enviar">Enviar</button>
+      </div>
+      <div class="ayuda" id="ayuda">Enter envía. Shift+Enter hace un salto de línea. También /hoy, /cierre y /semana.</div>
+    </form>
     <div class="estado" id="estado"><i></i><span id="estadoTexto">Buscando el bot en este Mac…</span><button type="button" id="botonDemo" hidden>Ver demo</button></div>
   </aside>
 </main>
@@ -427,13 +454,16 @@
   async function manejar(e) {
     switch (e.t) {
       case 'in': {
+        st.canal = e.canal
         const sitio = e.canal === 'voz' ? 'voz' : 'recepcion'
         await caminar(sitio)
         destello(sitio)
         if (e.canal === 'cron') { chat('nota', e.texto); return decir('Toca un aviso programado: me pongo con él') }
         if (e.canal === 'voz') { chat('nota', '🎙️ ' + e.texto); return decir('Me llegó una nota de voz. La escucho') }
         chat('yo', e.texto, e.ts)
-        return decir(`Me escribiste: «${corto(e.texto, 70)}»`)
+        return decir(e.canal === 'oficina'
+          ? `Me escribiste desde la oficina: «${corto(e.texto, 60)}»`
+          : `Me escribiste: «${corto(e.texto, 70)}»`)
       }
       case 'transcrito':
         chat('yo', '🎙️ ' + e.texto, e.ts)
@@ -490,6 +520,7 @@
       case 'out':
         await caminar('recepcion')
         chat('bot', e.texto, e.ts)
+        if (st.canal === 'oficina') return decir(st.espejo ? 'Te respondo aquí y en Telegram' : 'Te respondo aquí')
         return decir('Te respondo por Telegram')
       case 'sistema': {
         const antes = st.piezas[e.pieza]
@@ -573,6 +604,48 @@
     }
   }
 
+  // ---------- escribir desde la oficina ----------
+  // El token llega dentro de esta página; otras webs no pueden leerlo, así que no pueden mandar mensajes.
+  const TOKEN = document.querySelector('meta[name="oficina-token"]').content
+  const form = $('escribir'), caja = $('texto'), ayuda = $('ayuda'), boton = $('enviar')
+  const AYUDA = ayuda.textContent
+  function prepararEscritura(info) {
+    const puede = Boolean(info.escribir && TOKEN && !TOKEN.startsWith('__'))
+    form.hidden = !puede
+    st.espejo = Boolean(info.espejo)
+    if (puede && info.espejo) ayuda.textContent = AYUDA + ' Se copia en tu Telegram.'
+  }
+  function avisar(texto, error) {
+    ayuda.textContent = texto
+    ayuda.classList.toggle('error', Boolean(error))
+    if (!error) return
+    setTimeout(() => { ayuda.textContent = AYUDA; ayuda.classList.remove('error') }, 5000)
+  }
+  caja.addEventListener('input', () => { caja.style.height = 'auto'; caja.style.height = Math.min(caja.scrollHeight, 140) + 'px' })
+  caja.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); form.requestSubmit() }
+  })
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault()
+    const texto = caja.value.trim()
+    if (!texto || boton.disabled) return
+    boton.disabled = true
+    try {
+      const res = await fetch('/mensaje', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-oficina-token': TOKEN },
+        body: JSON.stringify({ texto }),
+      })
+      if (res.ok) { caja.value = ''; caja.style.height = 'auto' }
+      else avisar(`No se envió: ${(await res.json().catch(() => ({}))).error ?? res.status}`, true)
+    } catch {
+      avisar('No se envió: el asistente no responde. ¿Sigue encendido?', true)
+    } finally {
+      boton.disabled = false
+      caja.focus()
+    }
+  })
+
   // ---------- conexión en vivo ----------
   function estado(texto, vivo) {
     $('estadoTexto').textContent = texto
@@ -595,9 +668,10 @@
     $('botonDemo').hidden = true
     for (const [pieza, v] of Object.entries(info.sistema ?? {})) pintarPieza(pieza, v.estado, v.detalle)
     st.lista = todoEncendido()
+    prepararEscritura(info)
     $('mensajes').replaceChildren()
     for (const e of info.historial) {
-      if (e.t === 'in' && e.canal === 'telegram') chat('yo', e.texto, e.ts)
+      if (e.t === 'in' && (e.canal === 'telegram' || e.canal === 'oficina')) chat('yo', e.texto, e.ts)
       else if (e.t === 'transcrito') chat('yo', '🎙️ ' + e.texto, e.ts)
       else if (e.t === 'out') chat('bot', e.texto, e.ts)
     }
@@ -612,6 +686,7 @@
     if (enDemo) return
     estado('Sin conexión con el bot. Arráncalo con pnpm local')
     $('botonDemo').hidden = false
+    form.hidden = true
   }
 })()
 </script>

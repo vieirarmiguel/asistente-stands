@@ -1,17 +1,22 @@
 // Proceso principal: bot de Telegram (long polling) + avisos programados.
 import { aiStatus, describeAi, resolveAi } from './ai'
 import { bootstrap } from './bootstrap'
-import { createTelegramBot } from './channels/telegram'
+import { createTelegramBot, serial } from './channels/telegram'
 import { config, requireVars } from './config'
 import { log } from './lib/log'
 import { startScheduler } from './scheduler'
 import { createTranscriber } from './channels/voice'
 import { office } from './office/bus'
+import { createOfficeChat } from './office/chat'
 import { startOfficeServer } from './office/server'
 import { watchSystem } from './office/sistema'
 
 const { TELEGRAM_BOT_TOKEN } = requireVars(config, ['TELEGRAM_BOT_TOKEN'], 'el bot de Telegram')
 const setupMode = config.TELEGRAM_ALLOWED_CHAT_ID === undefined
+
+// Un solo mensaje a la vez sobre la conversación, venga de Telegram o de la oficina.
+const queue = serial()
+let atenderOficina: ((texto: string) => Promise<void>) | null = null
 
 // Oficina en vivo, solo en tu Mac (127.0.0.1). Arranca la PRIMERA para ver cómo se enciende todo.
 const plan = setupMode ? null : resolveAi(config)
@@ -19,7 +24,13 @@ const oficina =
   plan && config.OFFICE_PORT
     ? startOfficeServer({
         port: config.OFFICE_PORT,
-        info: { modo: describeAi(plan), local: plan.local?.modelId, nube: plan.cloud?.modelId, demo: config.DEMO },
+        info: { modo: describeAi(plan), local: plan.local?.modelId, nube: plan.cloud?.modelId, demo: config.DEMO, espejo: config.OFFICE_CHAT && config.OFFICE_MIRROR },
+        onMessage: config.OFFICE_CHAT
+          ? async (texto) => {
+              if (!atenderOficina) throw new Error('El asistente aún está arrancando: espera a que la oficina esté lista')
+              await atenderOficina(texto)
+            }
+          : undefined,
       })
     : null
 const vigia = oficina && plan ? watchSystem(config, plan) : null
@@ -34,13 +45,22 @@ if (runtime) {
   office.setSystem('memoria', 'on', demo ? 'Memoria de demo, se borra al salir' : 'Cifrada en tu Mac')
 }
 
-const { bot, send } = createTelegramBot({
+const { bot, send, mirror } = createTelegramBot({
   token: TELEGRAM_BOT_TOKEN,
   allowedChatId: config.TELEGRAM_ALLOWED_CHAT_ID,
   assistant: runtime?.assistant ?? null,
   transcribe: runtime ? createTranscriber(config, runtime.notices) : null,
   status: () => aiStatus(config),
+  queue,
 })
+
+if (runtime && oficina && config.OFFICE_CHAT) {
+  atenderOficina = createOfficeChat({
+    assistant: runtime.assistant,
+    queue,
+    mirror: config.OFFICE_MIRROR ? mirror : undefined,
+  })
+}
 
 const jobs = runtime ? startScheduler(config, runtime.assistant, send) : []
 

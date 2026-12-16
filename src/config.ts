@@ -41,6 +41,10 @@ const schema = z.object({
 
   // Oficina: visualización en vivo en http://127.0.0.1:OFFICE_PORT (solo tu Mac). 0 = apagada.
   OFFICE_PORT: z.coerce.number().int().min(0).max(65535).default(4321),
+  /** Escribirle al asistente desde la oficina (protegido con token, origen y host). 0 = solo mirar. */
+  OFFICE_CHAT: z.enum(['0', '1']).default('1').transform((v) => v === '1'),
+  /** Copia en Telegram lo que escribes desde la oficina y su respuesta (💻), para tener todo en el móvil. */
+  OFFICE_MIRROR: z.enum(['0', '1']).default('1').transform((v) => v === '1'),
 
   // Telegram: solo responde a este chat
   TELEGRAM_BOT_TOKEN: z.string().optional(),
