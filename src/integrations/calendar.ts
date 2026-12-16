@@ -62,7 +62,7 @@ export class GoogleCalendarApi implements CalendarApi {
   constructor(private readonly client: OAuth2Client) {}
 
   private async call<T>(method: string, path: string, opts: { params?: Record<string, string>; data?: unknown } = {}) {
-    const res = await this.client.request<T>({ method: method as 'GET', url: `${BASE}${path}`, ...opts })
+    const res = await this.client.request<T>({ method: method as 'GET', url: `${BASE}${path}`, timeout: 30_000, ...opts })
     return res.data
   }
 
