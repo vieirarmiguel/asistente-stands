@@ -64,7 +64,7 @@ export async function bootstrap(config: Config) {
       brain,
     })
     log.info('boot', 'MODO DEMO: datos ficticios')
-    return { assistant, craft: null, notices, plan }
+    return { assistant, craft: null, notices, plan, piezas: { agenda: true, craft: true, demo: true } }
   }
 
   const google = createGoogleCalendar(config)
@@ -91,5 +91,5 @@ export async function bootstrap(config: Config) {
   })
 
   log.info('boot', 'asistente listo', { calendario: Boolean(google), craft: Boolean(craft) })
-  return { assistant, craft, notices, plan }
+  return { assistant, craft, notices, plan, piezas: { agenda: Boolean(google), craft: Boolean(craft), demo: false } }
 }
